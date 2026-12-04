@@ -90,7 +90,7 @@ final class EventInspectorRenderer
     {
         $inspection = $row->inspection();
         $index = $sequence->index($row);
-        $phase = $inspection?->getPhase() ?? '';
+        $lifecycle = self::lifecycle($inspection);
         $trace = $inspection?->getTrace() ?? [];
 
         $context = [];
@@ -144,13 +144,13 @@ final class EventInspectorRenderer
                             ->class('yii-debug-event-permalink')
                             ->href("#event-{$index}")
                             ->content("Link to event #{$index}"),
-                        ...$phase === '' ? [] : [
+                        ...$lifecycle === null ? [] : [
                             Span::tag()
                                 ->class(Css::MUTED)
                                 ->content(
-                                    $inspection?->getPairId() === null
+                                    $lifecycle->getPairId() === null
                                     ? EventMessage::UNMATCHED_ENTRY
-                                    : "Lifecycle correlation: scope #{$inspection->getPairId()}",
+                                    : "Lifecycle correlation: scope #{$lifecycle->getPairId()}",
                                 ),
                         ],
                     ),
@@ -180,9 +180,8 @@ final class EventInspectorRenderer
      */
     public static function renderEventCell(EventRow $row, EventSequence $sequence): string
     {
-        $inspection = $row->inspection();
         $index = $sequence->index($row);
-        $phase = $inspection?->getPhase() ?? '';
+        $lifecycle = self::lifecycle($row->inspection());
 
         $name = $row->name === $row->class
             ? Fqcn::renderLabel($row->class)
@@ -201,10 +200,10 @@ final class EventInspectorRenderer
                                 Span::tag()
                                     ->class('yii-debug-event-name')
                                     ->html($name),
-                                ...$phase === '' ? [] : [
+                                ...$lifecycle === null ? [] : [
                                     Span::tag()->class('yii-debug-event-phase ' . Css::MUTED)->content(
-                                        str_repeat('  ', min(8, $inspection?->getDepth() ?? 0))
-                                        . $phase . ' / nesting level ' . ($inspection?->getDepth() ?? 0),
+                                        str_repeat('  ', min(8, $lifecycle->getDepth()))
+                                        . $lifecycle->getPhase() . ' / nesting level ' . $lifecycle->getDepth(),
                                     ),
                                 ],
                             ),
@@ -291,5 +290,13 @@ final class EventInspectorRenderer
         return Div::tag()
             ->class('yii-debug-event-groups')
             ->html(...$items);
+    }
+
+    /**
+     * Returns the inspection when it marks an `enter` or `leave` lifecycle phase, or `null` for ordinary events.
+     */
+    private static function lifecycle(EventInspection|null $inspection): EventInspection|null
+    {
+        return $inspection !== null && $inspection->getPhase() !== '' ? $inspection : null;
     }
 }

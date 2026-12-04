@@ -57,13 +57,7 @@ final class DumpNodeProvider
      */
     public static function overBounds(): iterable
     {
-        $nested = 1;
-
-        for ($level = 0; $level < 33; $level++) {
-            $nested = [$nested];
-        }
-
-        yield 'thirty-three nested arrays' => [$nested];
+        yield 'thirty-three nested arrays' => [self::nested(33)];
         yield 'root block plus 5000 values' => [range(1, 5000)];
         yield 'root and nested blocks plus 4999 values' => [['n' => range(1, 4999)]];
     }
@@ -130,14 +124,16 @@ final class DumpNodeProvider
      */
     public static function withinBounds(): iterable
     {
-        $nested = 1;
-
-        for ($level = 0; $level < 32; $level++) {
-            $nested = [$nested];
-        }
-
-        yield 'thirty-two nested arrays' => [$nested];
+        yield 'thirty-two nested arrays' => [self::nested(32)];
         yield 'root block plus 4999 values' => [range(1, 4999)];
         yield 'root and nested blocks plus 4998 values' => [['n' => range(1, 4998)]];
+    }
+
+    /**
+     * Returns the integer `1` wrapped in the given number of nested single-item arrays.
+     */
+    private static function nested(int $levels): mixed
+    {
+        return $levels === 0 ? 1 : [self::nested($levels - 1)];
     }
 }
