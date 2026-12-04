@@ -4,37 +4,52 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Tests\View;
 
-use PHPUnit\Framework\Attributes\Group;
+use PHPForge\Debug\Tests\Provider\SnapshotViewProvider;
+use PHPForge\Debug\Tests\Support\TemplateRenderer;
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use PHPUnit\Framework\TestCase;
 
-use function dirname;
-use function ob_get_clean;
-use function ob_start;
-
 /**
- * Unit tests for the JSON fallback of the shared `snapshot.php` panel view.
+ * Unit tests for the shared `snapshot.php` panel view covering the JSON fallback, adapter panel content, and the
+ * failure callouts.
+ *
+ * {@see SnapshotViewProvider} for test case data providers.
  */
 #[Group('view')]
 final class SnapshotViewTest extends TestCase
 {
-    public function testJsonFallbackPayloadIsKeyboardFocusable(): void
+    /**
+     * @var array<string, string|null> Template variables shared by every dataset; `panelContent` is `null`, so the
+     * JSON fallback renders.
+     */
+    private const array PARAMETERS = [
+        'failure' => null,
+        'method' => 'GET',
+        'panelContent' => null,
+        'panelLabel' => 'router',
+        'payload' => '{"routes": []}',
+        'renderError' => null,
+        'url' => 'https://example.test/',
+    ];
+
+    /**
+     * @param array{
+     *   failure?: array{exception: string, stage: string},
+     *   method?: string,
+     *   panelContent?: string,
+     *   panelLabel?: string,
+     *   payload?: string,
+     *   renderError?: string,
+     *   url?: string,
+     * } $parameters Template variables of the dataset.
+     */
+    #[DataProviderExternal(SnapshotViewProvider::class, 'markup')]
+    public function testRenderPanelBodyAndCallouts(array $parameters, string $expected): void
     {
-        $failure = null;
-        $method = 'GET';
-        $panelContent = null;
-        $panelLabel = 'router';
-        $payload = '{&quot;routes&quot;: []}';
-        $renderError = null;
-        $url = 'https://example.test/';
-
-        ob_start();
-        require dirname(__DIR__, 2) . '/resources/views/snapshot.php';
-        $html = (string) ob_get_clean();
-
-        self::assertMatchesRegularExpression(
-            '~<pre\b(?=[^>]*\bclass="yii-debug-panel-payload")(?=[^>]*\btabindex="0")[^>]*>~',
-            $html,
-            'The scrollable payload must be reachable by keyboard.',
+        self::assertSame(
+            $expected,
+            TemplateRenderer::render('snapshot', [...self::PARAMETERS, ...$parameters]),
+            'Heading, callouts and panel body must render exactly.',
         );
     }
 }

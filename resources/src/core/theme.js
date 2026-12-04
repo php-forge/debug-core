@@ -110,6 +110,51 @@ export function writeTheme(theme) {
   }
 }
 
+/**
+ * Reads the debugger base URL the adapter declared on the page root.
+ *
+ * A missing or empty attribute, an unparsable value, or a base on another
+ * origin means no base was declared.
+ */
+function readDebugBase() {
+  const value = document
+    .querySelector("[data-yii-debug-base-url]")
+    ?.getAttribute("data-yii-debug-base-url");
+  let base;
+
+  if (!value) {
+    return null;
+  }
+
+  try {
+    base = new URL(value, window.location.href);
+  } catch {
+    return null;
+  }
+
+  return base.origin === window.location.origin ? base : null;
+}
+
+/** Whether `value` equals `prefix` or continues it with a `/` segment. */
+function isWithin(value, prefix) {
+  return value === prefix || value.startsWith(`${prefix}/`);
+}
+
+/**
+ * Whether `url` lives under `base`: its path continues the base path, and every
+ * base query parameter (such as a query route) is present and continues the
+ * base value.
+ */
+function isUnderBase(url, base) {
+  return (
+    isWithin(url.pathname, base.pathname.replace(/\/+$/, "")) &&
+    [...base.searchParams].every(
+      ([key, value]) =>
+        url.searchParams.has(key) && isWithin(url.searchParams.get(key), value),
+    )
+  );
+}
+
 function parseDebugUrl(url) {
   let parsed;
 
@@ -121,6 +166,14 @@ function parseDebugUrl(url) {
 
   if (parsed.origin !== window.location.origin) {
     return null;
+  }
+
+  // Debug module IDs and route prefixes are configurable, so a base declared by
+  // the adapter wins over the path heuristic older adapters still rely on.
+  const base = readDebugBase();
+
+  if (base) {
+    return isUnderBase(parsed, base) ? parsed : null;
   }
 
   const route = parsed.searchParams.get("r") || "";

@@ -27,7 +27,18 @@ function installBrowserGlobals() {
     },
   };
   globalThis.localStorage = window.localStorage;
-  globalThis.document = { cookie: "" };
+  globalThis.document = { cookie: "", querySelector: () => null };
+}
+
+/** Declares `baseUrl` as the debugger base on a hand-rolled page root. */
+function declareDebugBase(baseUrl) {
+  document.querySelector = (selector) =>
+    selector === "[data-yii-debug-base-url]"
+      ? {
+          getAttribute: (name) =>
+            name === "data-yii-debug-base-url" ? baseUrl : null,
+        }
+      : null;
 }
 
 test("normalizeTheme accepts explicit aliases without matching modifier classes", () => {
@@ -114,6 +125,187 @@ test("addThemeToDebugUrl updates same-origin debug routes only", () => {
     addThemeToDebugUrl("https://external.test/debug/default/view", "dark"),
     "https://external.test/debug/default/view",
   );
+});
+
+test("a declared custom route prefix replaces the debug path heuristic", () => {
+  installBrowserGlobals();
+  declareDebugBase("/_profiler");
+
+  assert.equal(
+    addThemeToDebugUrl("/_profiler/view?tag=2", "dark"),
+    "https://example.test/_profiler/view?tag=2&yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/_profiler", "dark"),
+    "https://example.test/_profiler?yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/_profilers/view", "dark"),
+    "/_profilers/view",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/debug/default/view", "dark"),
+    "/debug/default/view",
+  );
+  assert.equal(
+    addThemeToDebugUrl("https://external.test/_profiler/view", "dark"),
+    "https://external.test/_profiler/view",
+  );
+});
+
+test("a declared subfolder base matches whole path segments only", () => {
+  installBrowserGlobals();
+  declareDebugBase("/api/debug");
+
+  assert.equal(
+    addThemeToDebugUrl("/api/debug/view?tag=2", "dark"),
+    "https://example.test/api/debug/view?tag=2&yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/api/debug", "dark"),
+    "https://example.test/api/debug?yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/api/debugger/view", "dark"),
+    "/api/debugger/view",
+  );
+  assert.equal(addThemeToDebugUrl("/api", "dark"), "/api");
+  assert.equal(addThemeToDebugUrl("/debug/view", "dark"), "/debug/view");
+});
+
+test("a declared base with a trailing slash matches its bare path too", () => {
+  installBrowserGlobals();
+  declareDebugBase("https://example.test/_profiler/");
+
+  assert.equal(
+    addThemeToDebugUrl("/_profiler", "dark"),
+    "https://example.test/_profiler?yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/_profiler/view", "dark"),
+    "https://example.test/_profiler/view?yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/_profilerx/view", "dark"),
+    "/_profilerx/view",
+  );
+});
+
+test("a declared root base matches every same-origin path", () => {
+  installBrowserGlobals();
+  declareDebugBase("/");
+
+  assert.equal(
+    addThemeToDebugUrl("/", "dark"),
+    "https://example.test/?yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/site/index", "dark"),
+    "https://example.test/site/index?yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("https://external.test/site/index", "dark"),
+    "https://external.test/site/index",
+  );
+});
+
+test("a declared query-routed base matches its route and child routes only", () => {
+  installBrowserGlobals();
+  declareDebugBase("/index.php?r=tools%2Finspector");
+
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=tools%2Finspector%2Fview&tag=x", "dark"),
+    "https://example.test/index.php?r=tools%2Finspector%2Fview&tag=x&yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=tools/inspector/db", "dark"),
+    "https://example.test/index.php?r=tools%2Finspector%2Fdb&yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=tools%2Finspector", "dark"),
+    "https://example.test/index.php?r=tools%2Finspector&yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=site%2Findex", "dark"),
+    "/index.php?r=site%2Findex",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=tools%2Finspectors%2Fview", "dark"),
+    "/index.php?r=tools%2Finspectors%2Fview",
+  );
+  assert.equal(addThemeToDebugUrl("/index.php", "dark"), "/index.php");
+  assert.equal(
+    addThemeToDebugUrl("/other.php?r=tools%2Finspector", "dark"),
+    "/other.php?r=tools%2Finspector",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=debug%2Fdefault%2Fview", "dark"),
+    "/index.php?r=debug%2Fdefault%2Fview",
+  );
+});
+
+test("an unusable declared base falls back to the debug path heuristic", () => {
+  ["https://external.test/_profiler", "https://[bad", ""].forEach((base) => {
+    installBrowserGlobals();
+    declareDebugBase(base);
+
+    assert.equal(
+      addThemeToDebugUrl("/debug/view", "dark"),
+      "https://example.test/debug/view?yii_debug_theme=dark",
+    );
+    assert.equal(
+      addThemeToDebugUrl("/_profiler/view", "dark"),
+      "/_profiler/view",
+    );
+  });
+});
+
+test("GET forms under a declared base receive the theme input only for debugger actions", () => {
+  installBrowserGlobals();
+  declareDebugBase("/_profiler");
+
+  function form(action) {
+    const values = new Map([
+      ["action", action],
+      ["method", "get"],
+    ]);
+    const appended = [];
+
+    return {
+      appended,
+      appendChild(input) {
+        appended.push(input);
+      },
+      getAttribute(name) {
+        return values.get(name) ?? null;
+      },
+      querySelector() {
+        return null;
+      },
+      setAttribute(name, value) {
+        values.set(name, value);
+      },
+    };
+  }
+
+  const debugForm = form("/_profiler/db");
+  const legacyForm = form("/debug/db");
+
+  document.querySelectorAll = (selector) =>
+    selector === "a[href]" ? [] : [debugForm, legacyForm];
+  document.createElement = () => ({});
+
+  preserveThemeInLinks("dark");
+
+  assert.equal(
+    debugForm.getAttribute("action"),
+    "https://example.test/_profiler/db?yii_debug_theme=dark",
+  );
+  assert.deepEqual(debugForm.appended, [
+    { name: "yii_debug_theme", type: "hidden", value: "dark" },
+  ]);
+  assert.equal(legacyForm.getAttribute("action"), "/debug/db");
+  assert.deepEqual(legacyForm.appended, []);
 });
 
 test("preserveThemeInLinks restamps navigation with the latest theme", () => {

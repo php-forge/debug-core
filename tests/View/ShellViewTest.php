@@ -4,74 +4,53 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Tests\View;
 
-use PHPUnit\Framework\Attributes\Group;
+use PHPForge\Debug\Tests\Provider\ShellViewProvider;
+use PHPForge\Debug\Tests\Support\TemplateRenderer;
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use PHPUnit\Framework\TestCase;
 
-use function dirname;
-use function ob_get_clean;
-use function ob_start;
-
 /**
- * Verifies focus-target semantics in the shared debugger shell view.
+ * Unit tests for the shared `_shell.php` debugger view covering both render modes, the focusable skip-link target, and
+ * the declared debugger base URL attribute.
+ *
+ * {@see ShellViewProvider} for test case data providers.
  */
 #[Group('view')]
 final class ShellViewTest extends TestCase
 {
-    public function testBareMainIsProgrammaticallyFocusable(): void
+    /**
+     * @var array<string, string|null> Template variables shared by every dataset; datasets choose `useShell` and
+     * `debugBaseUrl`.
+     */
+    private const array PARAMETERS = [
+        'actionIcon' => '',
+        'actionLabel' => 'Configuration',
+        'actionTitle' => 'Open configuration',
+        'actionUrl' => null,
+        'content' => '<p>Panel content</p>',
+        'debugTheme' => 'light',
+        'historyUrl' => '/debug',
+        'mode' => 'panel',
+        'peakMemory' => null,
+        'phpIcon' => '',
+        'phpVersion' => '8.3',
+        'sidebar' => '<nav>Panels</nav>',
+        'themeIconMoon' => '',
+        'themeIconSun' => '',
+        'yiiIcon' => '',
+        'yiiVersion' => '2.0',
+    ];
+
+    /**
+     * @param array{useShell: bool, debugBaseUrl?: string|null} $parameters Template variables of the dataset.
+     */
+    #[DataProviderExternal(ShellViewProvider::class, 'markup')]
+    public function testRenderRootAttributeAndFocusableMain(array $parameters, string $expected): void
     {
-        $html = self::renderShell(false);
-
-        self::assertMatchesRegularExpression(
-            '~<main\b(?=[^>]*\bid="yii-debug-main")(?=[^>]*\btabindex="-1")[^>]*>~',
-            $html,
-            'The bare skip-link target must accept programmatic focus.',
+        self::assertSame(
+            $expected,
+            TemplateRenderer::render('_shell', [...self::PARAMETERS, ...$parameters]),
+            'Root attribute, skip link and focusable main must render exactly.',
         );
-    }
-
-    public function testShellSkipLinkTargetsProgrammaticallyFocusableMain(): void
-    {
-        $html = self::renderShell(true);
-
-        self::assertStringContainsString(
-            'href="#yii-debug-main"',
-            $html,
-            'The skip link must retain the shared main target.',
-        );
-        self::assertMatchesRegularExpression(
-            '~<main\b(?=[^>]*\bid="yii-debug-main")(?=[^>]*\btabindex="-1")[^>]*>~',
-            $html,
-            'The shell skip-link target must accept programmatic focus.',
-        );
-        self::assertStringContainsString('Copy link', $html, 'The shared link-copy action must remain available.');
-        self::assertStringNotContainsString(
-            'yii-debug-density-toggle',
-            $html,
-            'The shell must not render the removed density preference.',
-        );
-    }
-
-    private static function renderShell(bool $useShell): string
-    {
-        $actionIcon = '';
-        $actionLabel = 'Configuration';
-        $actionTitle = 'Open configuration';
-        $actionUrl = null;
-        $content = '<p>Panel content</p>';
-        $debugTheme = 'light';
-        $historyUrl = '/debug';
-        $mode = 'panel';
-        $peakMemory = null;
-        $phpIcon = '';
-        $phpVersion = '8.3';
-        $sidebar = '<nav>Panels</nav>';
-        $themeIconMoon = '';
-        $themeIconSun = '';
-        $yiiIcon = '';
-        $yiiVersion = '2.0';
-
-        ob_start();
-        require dirname(__DIR__, 2) . '/resources/views/_shell.php';
-
-        return (string) ob_get_clean();
     }
 }
