@@ -134,6 +134,8 @@ final class DumpNodeProvider
      */
     private static function nested(int $levels): mixed
     {
-        return $levels === 0 ? 1 : [self::nested($levels - 1)];
+        return $levels === 0
+            ? 1
+            : [self::nested($levels - 1)];
     }
 }
