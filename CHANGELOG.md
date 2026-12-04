@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - chore: standardize comments in configuration files and update dependency ignore rules.
 - build(deps): pair Stylelint `18` with its SCSS configuration and rebuild the distributed debug bundle with the updated Vite.
 - fix(theme): keep the theme on debugger links under custom route prefixes or module IDs via the optional `$debugBaseUrl` shell variable.
+- fix(git): restore the lost `export-ignore` rules and keep `e2e/`, `tools/`, JavaScript tests and frontend tool configs out of the archive.
 
 ## 0.1.2 November 6, 2026
 
