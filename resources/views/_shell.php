@@ -14,6 +14,9 @@ use UIAwesome\Html\Root\Header;
  * @var string $actionLabel Adapter-defined action label.
  * @var string $actionTitle Adapter-defined action tooltip.
  * @var string $content Rendered adapter-owned page content.
+ * @var string|null $debugBaseUrl Optional base URL every debugger URL starts with, rendered as
+ * `data-yii-debug-base-url` on the root element so the frontend recognizes debugger links under a custom route prefix
+ * or module ID; omitted, `null`, or `''` renders no attribute and keeps the frontend path heuristic.
  * @var string $debugTheme Resolved theme, either `light` or `dark`.
  * @var string $historyUrl Debug history URL.
  * @var string $mode Adapter-defined page mode.
@@ -27,6 +30,8 @@ use UIAwesome\Html\Root\Header;
  * @var string $yiiIcon Trusted bundled Yii SVG markup.
  * @var string $yiiVersion Yii version label.
  */
+$debugBaseUrl = ($debugBaseUrl ?? '') === '' ? null : $debugBaseUrl;
+
 if ($useShell) {
     $chip = ['class' => 'yii-debug-brand-chip'];
     $themeIcon = $debugTheme === 'dark' ? $themeIconSun : $themeIconMoon;
@@ -112,6 +117,7 @@ if ($useShell) {
         ->content('Skip to debug content')
         ->href('#yii-debug-main');
     $shell = Div::tag()
+        ->addDataAttribute('yii-debug-base-url', $debugBaseUrl)
         ->class('yii-debug-page default-' . $mode)
         ->html(
             $skipLink,
@@ -130,6 +136,7 @@ if ($useShell) {
 } else {
     $shell = Main::tag()
         ->addAttribute('tabindex', '-1')
+        ->addDataAttribute('yii-debug-base-url', $debugBaseUrl)
         ->id('yii-debug-main')
         ->class('yii-debug-main-bare')
         ->html($content);

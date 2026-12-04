@@ -176,6 +176,74 @@ test("the resolved theme is persisted and carried by debug links and forms", asy
   );
 });
 
+test("a shell page with a custom route prefix themes only its debugger links", async () => {
+  const page = await bootDebugPage({
+    body:
+      '<div class="yii-debug-page default-panel" ' +
+      'data-yii-debug-base-url="/_profiler">' +
+      '<a href="/_profiler/view?tag=1">Request</a>' +
+      '<a href="/debug/db">Legacy</a><a href="/site/index">Site</a>' +
+      '<form action="/_profiler/db" method="get"></form>' +
+      '<form action="/site/search" method="get"></form></div>',
+    matchMedia: "dark",
+    url: "https://debug.test/_profiler/view?tag=1",
+  });
+
+  const links = page.document.querySelectorAll("a");
+  const forms = page.document.querySelectorAll("form");
+
+  assert.equal(
+    links[0].getAttribute("href"),
+    "https://debug.test/_profiler/view?tag=1&yii_debug_theme=dark",
+    "Links under the declared base must carry the theme.",
+  );
+  assert.equal(
+    links[1].getAttribute("href"),
+    "/debug/db",
+    "The path heuristic must not apply under a declared base.",
+  );
+  assert.equal(
+    links[2].getAttribute("href"),
+    "/site/index",
+    "Application links must stay untouched.",
+  );
+  assert.equal(
+    forms[0].querySelector('input[name="yii_debug_theme"]').value,
+    "dark",
+    "Debugger GET forms must resubmit the theme.",
+  );
+  assert.equal(
+    forms[1].querySelector('input[name="yii_debug_theme"]'),
+    null,
+    "Application GET forms must not receive the theme input.",
+  );
+});
+
+test("a bare page with a query-routed base themes only its module routes", async () => {
+  const page = await bootDebugPage({
+    body:
+      '<main id="yii-debug-main" class="yii-debug-main-bare" ' +
+      'data-yii-debug-base-url="/index.php?r=tools%2Finspector">' +
+      '<a href="/index.php?r=tools%2Finspector%2Fview&amp;tag=1">Request</a>' +
+      '<a href="/index.php?r=site%2Findex">Site</a></main>',
+    matchMedia: "light",
+    url: "https://debug.test/index.php?r=tools%2Finspector%2Fview&tag=1",
+  });
+
+  const links = page.document.querySelectorAll("a");
+
+  assert.equal(
+    links[0].getAttribute("href"),
+    "https://debug.test/index.php?r=tools%2Finspector%2Fview&tag=1&yii_debug_theme=light",
+    "Module routes must carry the theme.",
+  );
+  assert.equal(
+    links[1].getAttribute("href"),
+    "/index.php?r=site%2Findex",
+    "Other routes must stay untouched.",
+  );
+});
+
 test("the toggle tells the parent toolbar about the new theme", async () => {
   const page = await bootDebugPage({
     body: TOGGLE,
