@@ -135,8 +135,13 @@ function readDebugBase() {
   return base.origin === window.location.origin ? base : null;
 }
 
-/** Whether `value` equals `prefix` or continues it with a `/` segment. */
+/**
+ * Whether `value` equals `prefix` or continues it with a `/` segment; trailing
+ * `/` separators of `prefix` are ignored.
+ */
 function isWithin(value, prefix) {
+  prefix = prefix.replace(/\/+$/, "");
+
   return value === prefix || value.startsWith(`${prefix}/`);
 }
 
@@ -147,7 +152,7 @@ function isWithin(value, prefix) {
  */
 function isUnderBase(url, base) {
   return (
-    isWithin(url.pathname, base.pathname.replace(/\/+$/, "")) &&
+    isWithin(url.pathname, base.pathname) &&
     [...base.searchParams].every(
       ([key, value]) =>
         url.searchParams.has(key) && isWithin(url.searchParams.get(key), value),

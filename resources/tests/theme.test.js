@@ -244,6 +244,54 @@ test("a declared query-routed base matches its route and child routes only", () 
   );
 });
 
+test("a declared query-routed base with a trailing slash matches its bare route and child routes", () => {
+  installBrowserGlobals();
+  declareDebugBase("/index.php?r=tools%2Finspector%2F");
+
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=tools%2Finspector%2Fview&tag=x", "dark"),
+    "https://example.test/index.php?r=tools%2Finspector%2Fview&tag=x&yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=tools%2Finspector", "dark"),
+    "https://example.test/index.php?r=tools%2Finspector&yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=tools%2Finspector%2F", "dark"),
+    "https://example.test/index.php?r=tools%2Finspector%2F&yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=tools%2Finspectors%2Fview", "dark"),
+    "/index.php?r=tools%2Finspectors%2Fview",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=tools%2Finspector2", "dark"),
+    "/index.php?r=tools%2Finspector2",
+  );
+});
+
+test("a declared query-routed base ignores several trailing slashes and keeps the segment boundary", () => {
+  installBrowserGlobals();
+  declareDebugBase("/index.php?r=tools%2Finspector%2F%2F%2F");
+
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=tools%2Finspector%2Fview", "dark"),
+    "https://example.test/index.php?r=tools%2Finspector%2Fview&yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=tools%2Finspector", "dark"),
+    "https://example.test/index.php?r=tools%2Finspector&yii_debug_theme=dark",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=tools%2Finspectors%2Fview", "dark"),
+    "/index.php?r=tools%2Finspectors%2Fview",
+  );
+  assert.equal(
+    addThemeToDebugUrl("/index.php?r=tools%2Finspector2", "dark"),
+    "/index.php?r=tools%2Finspector2",
+  );
+});
+
 test("an unusable declared base falls back to the debug path heuristic", () => {
   ["https://external.test/_profiler", "https://[bad", ""].forEach((base) => {
     installBrowserGlobals();
