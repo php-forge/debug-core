@@ -5,11 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.1.4 Under development
+## 0.1.4 December 11, 2026
 
 - chore(deps): update `ui-awesome` packages to releases using `ui-awesome/svg-sanitizer`, removing `enshrined/svg-sanitize` for PHP `8.6`.
 
-## 0.1.3 December 4, 2026
+## 0.1.3 December 04, 2026
 
 - docs(skills): add the package skill and AI guide; add `README.md` Security and Built with AI sections and Scorecard badge.
 - chore(git): ignore local agent state and environment secrets and exclude them and development artifacts from archives.
@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix(theme): keep the theme on debugger links under custom route prefixes or module IDs via the optional `$debugBaseUrl` shell variable.
 - fix(git): restore the lost `export-ignore` rules and keep `e2e/`, `tools/`, JavaScript tests and frontend tool configs out of the archive.
 
-## 0.1.2 November 6, 2026
+## 0.1.2 November 06, 2026
 
 - feat(log): render multi-line log messages with preserved whitespace, `print_r()` dumps as a tree, and `var_export()` values highlighted.
 - feat(log): render `var_export()` values and PSR-3 context as typed dump trees; rename the `PrintR*` tree model and renderer to `Dump*`.
