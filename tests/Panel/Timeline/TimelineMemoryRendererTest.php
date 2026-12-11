@@ -23,10 +23,10 @@ final class TimelineMemoryRendererTest extends TestCase
             <svg width="100" height="20" aria-hidden="true" focusable="false" preserveAspectRatio="none" viewBox="0 0 100 20" xmlns="http://www.w3.org/2000/svg">
             <defs>
             <linearGradient id="yii-debug-tl-memory-gradient" x1="0" x2="0" y1="1" y2="0">
-            <stop offset="10%" stop-color="currentColor" stop-opacity="0.18"><stop offset="60%" stop-color="currentColor" stop-opacity="0.45"><stop offset="90%" stop-color="currentColor" stop-opacity="0.65"><stop offset="100%" stop-color="currentColor" stop-opacity="0.85">
+            <stop offset="10%" stop-color="currentColor" stop-opacity="0.18"/><stop offset="60%" stop-color="currentColor" stop-opacity="0.45"/><stop offset="90%" stop-color="currentColor" stop-opacity="0.65"/><stop offset="100%" stop-color="currentColor" stop-opacity="0.85"/>
             </linearGradient>
             </defs><g>
-            <polygon points="0 20 0 10 50 5 99.999 5 100 20" fill="url(#yii-debug-tl-memory-gradient)"><polyline points="0 20 0 10 50 5 100 5" fill="none" stroke="currentColor" stroke-width="1.5">
+            <polygon points="0 20 0 10 50 5 99.999 5 100 20" fill="url(#yii-debug-tl-memory-gradient)"/><polyline points="0 20 0 10 50 5 100 5" fill="none" stroke="currentColor" stroke-width="1.5"/>
             </g>
             </svg>
             HTML,
@@ -78,10 +78,10 @@ final class TimelineMemoryRendererTest extends TestCase
             <svg width="100" height="100" aria-hidden="true" focusable="false" preserveAspectRatio="none" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
             <defs>
             <linearGradient id="yii-debug-tl-memory-gradient" x1="0" x2="0" y1="1" y2="0">
-            <stop offset="10%" stop-color="currentColor" stop-opacity="0.18"><stop offset="60%" stop-color="currentColor" stop-opacity="0.45"><stop offset="90%" stop-color="currentColor" stop-opacity="0.65"><stop offset="100%" stop-color="currentColor" stop-opacity="0.85">
+            <stop offset="10%" stop-color="currentColor" stop-opacity="0.18"/><stop offset="60%" stop-color="currentColor" stop-opacity="0.45"/><stop offset="90%" stop-color="currentColor" stop-opacity="0.65"/><stop offset="100%" stop-color="currentColor" stop-opacity="0.85"/>
             </linearGradient>
             </defs><g>
-            <polygon points="0 100 0 100 50 -50 99.999 -50 100 100" fill="url(#yii-debug-tl-memory-gradient)"><polyline points="0 100 0 100 50 -50 100 -50" fill="none" stroke="currentColor" stroke-width="1.5">
+            <polygon points="0 100 0 100 50 -50 99.999 -50 100 100" fill="url(#yii-debug-tl-memory-gradient)"/><polyline points="0 100 0 100 50 -50 100 -50" fill="none" stroke="currentColor" stroke-width="1.5"/>
             </g>
             </svg>
             HTML,
@@ -104,10 +104,10 @@ final class TimelineMemoryRendererTest extends TestCase
             <svg width="1920" height="40" aria-hidden="true" focusable="false" preserveAspectRatio="none" viewBox="0 0 1920 40" xmlns="http://www.w3.org/2000/svg">
             <defs>
             <linearGradient id="yii-debug-tl-memory-gradient" x1="0" x2="0" y1="1" y2="0">
-            <stop offset="10%" stop-color="currentColor" stop-opacity="0.18"><stop offset="60%" stop-color="currentColor" stop-opacity="0.45"><stop offset="90%" stop-color="currentColor" stop-opacity="0.65"><stop offset="100%" stop-color="currentColor" stop-opacity="0.85">
+            <stop offset="10%" stop-color="currentColor" stop-opacity="0.18"/><stop offset="60%" stop-color="currentColor" stop-opacity="0.45"/><stop offset="90%" stop-color="currentColor" stop-opacity="0.65"/><stop offset="100%" stop-color="currentColor" stop-opacity="0.85"/>
             </linearGradient>
             </defs><g>
-            <polygon points="0 40 0 0 1919.999 0 1920 40" fill="url(#yii-debug-tl-memory-gradient)"><polyline points="0 40 0 0 1920 0" fill="none" stroke="currentColor" stroke-width="1.5">
+            <polygon points="0 40 0 0 1919.999 0 1920 40" fill="url(#yii-debug-tl-memory-gradient)"/><polyline points="0 40 0 0 1920 0" fill="none" stroke="currentColor" stroke-width="1.5"/>
             </g>
             </svg>
             HTML,

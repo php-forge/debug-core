@@ -337,8 +337,7 @@ final class LogCellRendererTest extends TestCase
             <dt>
             deep
             </dt><dd>
-            <pre>
-            [
+            <pre>[
                 0 =&gt; [
                     0 =&gt; [
                         0 =&gt; [
@@ -358,8 +357,7 @@ final class LogCellRendererTest extends TestCase
                         ]
                     ]
                 ]
-            ]
-            </pre>
+            ]</pre>
             </dd><dt>
             id
             </dt><dd>
