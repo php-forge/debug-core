@@ -411,9 +411,7 @@ final class PhpInfoRendererTest extends TestCase
             <summary class="yii-debug-disclosure-summary">
             <span class="yii-debug-disclosure-title">Configure Command</span><span class="yii-debug-disclosure-hint" aria-hidden="true"><span data-yii-debug-hint="collapsed">click to expand</span><span data-yii-debug-hint="expanded">click to collapse</span></span>
             </summary><div class="yii-debug-disclosure-body">
-            <pre>
-            ./configure --foo
-            </pre>
+            <pre>./configure --foo</pre>
             </div>
             </details>
             </section>

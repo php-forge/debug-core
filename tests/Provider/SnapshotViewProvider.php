@@ -41,9 +41,7 @@ final class SnapshotViewProvider
             router
             </h2>
             </div><span class="yii-debug-panel-heading-kind">JSON snapshot</span>
-            </header><pre class="yii-debug-panel-payload" tabindex="0">
-            <code>{"routes": []}</code>
-            </pre>
+            </header><pre class="yii-debug-panel-payload" tabindex="0"><code>{"routes": []}</code></pre>
             HTML,
         ];
         yield 'adapter panel content without heading' => [
@@ -69,9 +67,7 @@ final class SnapshotViewProvider
             <div>
             <strong>Panel capture failed.</strong><br><span>RuntimeException: Capture failed</span>
             </div>
-            </div><pre class="yii-debug-panel-payload" tabindex="0">
-            <code>{"routes": []}</code>
-            </pre>
+            </div><pre class="yii-debug-panel-payload" tabindex="0"><code>{"routes": []}</code></pre>
             HTML,
         ];
         yield 'render error callout' => [
@@ -89,9 +85,7 @@ final class SnapshotViewProvider
             <div>
             <strong>Panel rendering failed.</strong><br><span>Panel view is missing.</span>
             </div>
-            </div><pre class="yii-debug-panel-payload" tabindex="0">
-            <code>{"routes": []}</code>
-            </pre>
+            </div><pre class="yii-debug-panel-payload" tabindex="0"><code>{"routes": []}</code></pre>
             HTML,
         ];
         yield 'failure callout before render error callout' => [
@@ -116,9 +110,7 @@ final class SnapshotViewProvider
             <div>
             <strong>Panel rendering failed.</strong><br><span>Panel view is missing.</span>
             </div>
-            </div><pre class="yii-debug-panel-payload" tabindex="0">
-            <code>{"routes": []}</code>
-            </pre>
+            </div><pre class="yii-debug-panel-payload" tabindex="0"><code>{"routes": []}</code></pre>
             HTML,
         ];
         yield 'values requiring HTML encoding' => [
@@ -147,9 +139,7 @@ final class SnapshotViewProvider
             <div>
             <strong>Panel rendering failed.</strong><br><span>Missing '&lt;view&gt;' &amp; layout.</span>
             </div>
-            </div><pre class="yii-debug-panel-payload" tabindex="0">
-            <code>{"route": "/post/&lt;id&gt;?a=1&amp;b=2"}</code>
-            </pre>
+            </div><pre class="yii-debug-panel-payload" tabindex="0"><code>{"route": "/post/&lt;id&gt;?a=1&amp;b=2"}</code></pre>
             HTML,
         ];
     }

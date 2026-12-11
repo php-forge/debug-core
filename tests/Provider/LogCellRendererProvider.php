@@ -43,18 +43,14 @@ final class LogCellRendererProvider
             "line one\n\n  indented <b>",
             'app',
             <<<'HTML'
-            <pre class="yii-debug-log-text">
-            line one&#10;&#10;  indented &lt;b&gt;
-            </pre>
+            <pre class="yii-debug-log-text">line one&#10;&#10;  indented &lt;b&gt;</pre>
             HTML,
         ];
         yield 'text with a lone carriage return' => [
             "line one\rline two",
             'app',
             <<<'HTML'
-            <pre class="yii-debug-log-text">
-            line one&#10;line two
-            </pre>
+            <pre class="yii-debug-log-text">line one&#10;line two</pre>
             HTML,
         ];
         yield 'multi-line text over the clamp threshold' => [
@@ -63,9 +59,7 @@ final class LogCellRendererProvider
             <<<HTML
             <div class="yii-debug-cell-more">
             <div class="yii-debug-cell-more-body">
-            <pre class="yii-debug-log-text">
-            {$longTextHtml}
-            </pre>
+            <pre class="yii-debug-log-text">{$longTextHtml}</pre>
             </div><button class="yii-debug-cell-more-toggle" type="button" aria-expanded="false" data-yii-debug-toggle="cell-more">Show more</button>
             </div>
             HTML,
@@ -74,9 +68,7 @@ final class LogCellRendererProvider
             "Array\n(\n    [a] => 1",
             'app',
             <<<'HTML'
-            <pre class="yii-debug-log-text">
-            Array&#10;(&#10;    [a] =&gt; 1
-            </pre>
+            <pre class="yii-debug-log-text">Array&#10;(&#10;    [a] =&gt; 1</pre>
             HTML,
         ];
         yield 'print_r dump' => [
@@ -229,9 +221,7 @@ final class LogCellRendererProvider
             "[\n    \"\$x]\",\n]",
             'app',
             <<<'HTML'
-            <pre class="yii-debug-log-text">
-            [&#10;    "$x]",&#10;]
-            </pre>
+            <pre class="yii-debug-log-text">[&#10;    "$x]",&#10;]</pre>
             HTML,
         ];
         yield 'var_export over the clamp threshold' => [
@@ -266,9 +256,7 @@ final class LogCellRendererProvider
             "array (\n  'a' => ,\n)",
             'app',
             <<<'HTML'
-            <pre class="yii-debug-log-text">
-            array (&#10;  'a' =&gt; ,&#10;)
-            </pre>
+            <pre class="yii-debug-log-text">array (&#10;  'a' =&gt; ,&#10;)</pre>
             HTML,
         ];
         yield 'single-line export' => [
@@ -285,6 +273,7 @@ final class LogCellRendererProvider
             (
                 [id] =&gt; <span class="yii-debug-sql-num">7</span>
             )
+
             </div>
             HTML,
         ];

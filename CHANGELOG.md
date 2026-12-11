@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.1.4 Under development
 
+- chore(deps): update `ui-awesome` packages to releases using `ui-awesome/svg-sanitizer`, removing `enshrined/svg-sanitize` for PHP `8.6`.
+
 ## 0.1.3 December 4, 2026
 
 - docs(skills): add the package skill and AI guide; add `README.md` Security and Built with AI sections and Scorecard badge.
