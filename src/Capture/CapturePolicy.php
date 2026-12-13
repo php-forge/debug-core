@@ -9,7 +9,6 @@ use PHPForge\Debug\Exception\Message;
 use PHPForge\Debug\Helper\SensitiveDataRedactor;
 use SensitiveParameter;
 
-use function array_fill_keys;
 use function array_key_first;
 use function array_keys;
 use function array_map;
@@ -246,48 +245,14 @@ final readonly class CapturePolicy
 
         $rawQuery = substr($withoutFragment, $queryPosition + 1);
 
+        $sensitiveKeys = $this->sensitiveQueryKeys($rawQuery);
+
         $query = [];
 
         parse_str($rawQuery, $query);
 
-        $pairs = [];
-
-        foreach (explode('&', $rawQuery) as $pair) {
-            $separator = strpos($pair, '=');
-            $name = urldecode($separator === false ? $pair : substr($pair, 0, $separator));
-            $bracket = strpos($name, '[');
-
-            $pairs[$name] = $pair;
-
-            if ($bracket !== false) {
-                $pairs[substr($name, 0, $bracket)] = $pair;
-            }
-        }
-
-        $sensitiveNames = array_fill_keys(
-            SensitiveDataRedactor::matchingKeys(
-                array_map(strval(...), array_keys($pairs)),
-                $this->sensitiveKeys,
-                $this->sensitiveKeyPrefixes,
-                $this->sensitiveKeyPatterns,
-            ),
-            true,
-        );
-
-        foreach ($pairs as $name => $pair) {
-            if (isset($sensitiveNames[$name]) === false) {
-                continue;
-            }
-
-            $canonical = [];
-
-            parse_str($pair, $canonical);
-
-            $canonicalName = array_key_first($canonical);
-
-            if ($canonicalName !== null) {
-                $query[$canonicalName] = SensitiveDataRedactor::PLACEHOLDER;
-            }
+        foreach ($sensitiveKeys as $key) {
+            $query[$key] = SensitiveDataRedactor::PLACEHOLDER;
         }
 
         return substr($withoutFragment, 0, $queryPosition + 1)
@@ -348,6 +313,56 @@ final readonly class CapturePolicy
         }
 
         return $value;
+    }
+
+    /**
+     * Returns the top-level query keys, as PHP names them, whose original name is sensitive.
+     *
+     * Each name is checked as sent and, for a bracketed name, also without its brackets, because PHP replaces the dots
+     * and spaces of a top-level name with underscores when it decodes the query.
+     *
+     * @param string $rawQuery Query string without its leading question mark.
+     *
+     * @return list<int|string> Decoded top-level keys to replace as a whole.
+     */
+    private function sensitiveQueryKeys(#[SensitiveParameter] string $rawQuery): array
+    {
+        $pairs = [];
+
+        foreach (explode('&', $rawQuery) as $pair) {
+            $separator = strpos($pair, '=');
+            $name = urldecode($separator === false ? $pair : substr($pair, 0, $separator));
+            $bracket = strpos($name, '[');
+
+            $pairs[$name] = $pair;
+
+            if ($bracket !== false) {
+                $pairs[substr($name, 0, $bracket)] = $pair;
+            }
+        }
+
+        $sensitiveNames = SensitiveDataRedactor::matchingKeys(
+            array_map(strval(...), array_keys($pairs)),
+            $this->sensitiveKeys,
+            $this->sensitiveKeyPrefixes,
+            $this->sensitiveKeyPatterns,
+        );
+
+        $keys = [];
+
+        foreach ($sensitiveNames as $name) {
+            $canonical = [];
+
+            parse_str($pairs[$name] ?? '', $canonical);
+
+            $key = array_key_first($canonical);
+
+            if ($key !== null) {
+                $keys[] = $key;
+            }
+        }
+
+        return $keys;
     }
 
     /**
