@@ -12,5 +12,6 @@
         "xdebug.mode": "off",
         "date.timezone": "UTC",
         "zend.exception_ignore_args": "1"
-    }
+    },
+    "storage.xml_storage_path": "runtime/phpbench"
 }

@@ -116,6 +116,36 @@ final class SensitiveDataRedactor
     }
 
     /**
+     * Returns the keys a redaction rule set treats as sensitive, resolving the rules once for the whole list.
+     *
+     * @param list<string> $keys Original keys to check case-insensitively.
+     * @param list<string> $sensitiveKeys Exact key names to inspect.
+     * @param list<string> $sensitiveKeyPrefixes Literal key prefixes to inspect case-insensitively.
+     * @param list<string>|null $sensitiveKeyPatterns PCRE patterns applied to the complete original key. `null` uses
+     * defaults only with the default exact-key list; `[]` explicitly disables patterns.
+     *
+     * @return list<string> Keys matching any configured rule, in the given order.
+     */
+    public static function matchingKeys(
+        array $keys,
+        array $sensitiveKeys = self::DEFAULT_KEYS,
+        array $sensitiveKeyPrefixes = [],
+        array|null $sensitiveKeyPatterns = null,
+    ): array {
+        [$keyMap, $prefixes, $patterns] = self::rules($sensitiveKeys, $sensitiveKeyPrefixes, $sensitiveKeyPatterns);
+
+        $matching = [];
+
+        foreach ($keys as $key) {
+            if (self::matches($key, $keyMap, $prefixes, $patterns)) {
+                $matching[] = $key;
+            }
+        }
+
+        return $matching;
+    }
+
+    /**
      * Resolves the pattern list a redaction rule set applies, preserving exact-list override behavior.
      *
      * An explicit list wins. Otherwise {@see DEFAULT_PATTERNS} applies only alongside the unmodified

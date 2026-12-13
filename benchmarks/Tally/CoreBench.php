@@ -42,6 +42,11 @@ final class CoreBench
     #[After]
     public function verify(): void
     {
-        ($this->corpus ?? throw new \LogicException('Missing setup.'))->verify($this->result);
+        try {
+            ($this->corpus ?? throw new \LogicException('Missing setup.'))->verify($this->result);
+        } finally {
+            // The native and counted processes share the scratch directory, so each run must leave the store empty.
+            $this->corpus?->clean();
+        }
     }
 }

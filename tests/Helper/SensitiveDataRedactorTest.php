@@ -152,6 +152,43 @@ final class SensitiveDataRedactorTest extends TestCase
         );
     }
 
+    public function testMatchingKeysReturnsSensitiveKeysInTheGivenOrder(): void
+    {
+        self::assertSame(
+            [
+                'PASSWORD',
+                'api_key',
+            ],
+            SensitiveDataRedactor::matchingKeys(['page', 'PASSWORD', 'sort', 'api_key']),
+            'Default rules must keep only the sensitive keys, case-insensitively and in the given order.',
+        );
+        self::assertSame(
+            [
+                'billing.pin',
+                'PrivateValue',
+                'credential_123',
+            ],
+            SensitiveDataRedactor::matchingKeys(
+                [
+                    'billing.pin',
+                    'password',
+                    'PrivateValue',
+                    'credential_123',
+                    'public',
+                ],
+                ['billing.pin'],
+                ['private'],
+                ['~^credential_\d+$~i'],
+            ),
+            'Configured exact keys, prefixes and patterns must replace the defaults for the whole list.',
+        );
+        self::assertSame(
+            [],
+            SensitiveDataRedactor::matchingKeys([]),
+            'An empty key list must match nothing.',
+        );
+    }
+
     public function testRedactNormalizesNestedPublicObjectsBeforeTraversal(): void
     {
         self::assertSame(

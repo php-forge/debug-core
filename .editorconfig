@@ -52,3 +52,6 @@ indent_size = 2
 [LICENSE*]
 indent_style = unset
 indent_size = unset
+
+[tests/Support/PrintR/server-request.txt]
+trim_trailing_whitespace = false

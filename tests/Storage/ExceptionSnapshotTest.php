@@ -44,7 +44,7 @@ final class ExceptionSnapshotTest extends TestCase
             'Prefix and pattern rules must reach the previous throwable.',
         );
 
-        $serialized = json_encode($snapshot, JSON_THROW_ON_ERROR);
+        $serialized = json_encode($snapshot, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 
         foreach (['OUTER', 'INNER', 'DEEP'] as $secret) {
             self::assertStringNotContainsString(
@@ -105,7 +105,7 @@ final class ExceptionSnapshotTest extends TestCase
             'Binary text must be encoded only after its secret is masked.',
         );
 
-        $serialized = json_encode($snapshot, JSON_THROW_ON_ERROR);
+        $serialized = json_encode($snapshot, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 
         self::assertStringNotContainsString(
             'CANARY',
@@ -125,7 +125,7 @@ final class ExceptionSnapshotTest extends TestCase
 
         $snapshot = ExceptionSnapshot::fromThrowable($throwable);
 
-        $serialized = json_encode($snapshot, JSON_THROW_ON_ERROR);
+        $serialized = json_encode($snapshot, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 
         self::assertStringNotContainsString(
             'do-not-persist',

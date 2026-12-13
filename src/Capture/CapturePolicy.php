@@ -9,7 +9,10 @@ use PHPForge\Debug\Exception\Message;
 use PHPForge\Debug\Helper\SensitiveDataRedactor;
 use SensitiveParameter;
 
+use function array_fill_keys;
 use function array_key_first;
+use function array_keys;
+use function array_map;
 use function array_reverse;
 use function explode;
 use function get_object_vars;
@@ -25,6 +28,7 @@ use function preg_match_all;
 use function strcspn;
 use function strlen;
 use function strpos;
+use function strval;
 use function substr;
 use function substr_replace;
 use function urldecode;
@@ -44,7 +48,7 @@ final readonly class CapturePolicy
     /**
      * Matches a `key=value` or `key: value` assignment up to the start of its value.
      */
-    private const string ASSIGNMENT_PATTERN = '~(?<![[:alnum:]_])(["\']?)([[:alnum:]_.-]+)\\1\s*[:=]\s*~i';
+    private const string ASSIGNMENT_PATTERN = '~(?<![[:alnum:]_.-])(["\']?)([[:alnum:]_.-]++)\\1\s*[:=]\s*~i';
     /**
      * Matches header names whose value is a `;` or `,` separated list that is sensitive as a whole.
      */
@@ -246,15 +250,32 @@ final readonly class CapturePolicy
 
         parse_str($rawQuery, $query);
 
+        $pairs = [];
+
         foreach (explode('&', $rawQuery) as $pair) {
             $separator = strpos($pair, '=');
             $name = urldecode($separator === false ? $pair : substr($pair, 0, $separator));
             $bracket = strpos($name, '[');
 
-            if (
-                $this->isSensitiveKey($name) === false
-                && ($bracket === false || $this->isSensitiveKey(substr($name, 0, $bracket)) === false)
-            ) {
+            $pairs[$name] = $pair;
+
+            if ($bracket !== false) {
+                $pairs[substr($name, 0, $bracket)] = $pair;
+            }
+        }
+
+        $sensitiveNames = array_fill_keys(
+            SensitiveDataRedactor::matchingKeys(
+                array_map(strval(...), array_keys($pairs)),
+                $this->sensitiveKeys,
+                $this->sensitiveKeyPrefixes,
+                $this->sensitiveKeyPatterns,
+            ),
+            true,
+        );
+
+        foreach ($pairs as $name => $pair) {
+            if (isset($sensitiveNames[$name]) === false) {
                 continue;
             }
 

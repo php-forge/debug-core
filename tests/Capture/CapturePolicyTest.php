@@ -508,7 +508,7 @@ final class CapturePolicyTest extends TestCase
     {
         $limit = ini_get('pcre.backtrack_limit');
 
-        ini_set('pcre.backtrack_limit', '10');
+        ini_set('pcre.backtrack_limit', '1');
 
         try {
             $redacted = (new CapturePolicy())->redactText('password=CANARY ' . str_repeat('a', 2_000));
@@ -551,6 +551,15 @@ final class CapturePolicyTest extends TestCase
             '/pay?user%5Bpassword%5D=%5Bredacted%5D&user%5Bname%5D=kept',
             $policy->redactUrl('/pay?user[password]=CANARY&user[name]=kept'),
             'Nested keys must keep their recursive redaction.',
+        );
+    }
+
+    public function testRedactUrlKeepsNumericQueryKeysWhileRedactingSensitiveOnes(): void
+    {
+        self::assertSame(
+            '/orders?123=first&password=%5Bredacted%5D&7%5Btoken%5D=%5Bredacted%5D',
+            (new CapturePolicy())->redactUrl('/orders?123=first&password=second&7[token]=third'),
+            'Numeric query keys must be checked like any other key without stopping the redaction.',
         );
     }
 
