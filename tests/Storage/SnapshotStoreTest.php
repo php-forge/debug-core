@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Tests\Storage;
 
-use PHPForge\Debug\Storage\{DebugSnapshot, RequestSummary, SnapshotStore, StorageException};
+use LogicException;
+use PHPForge\Debug\Storage\{DebugSnapshot, PanelFailure, RequestSummary, SnapshotStore, StorageException};
+use PHPForge\Debug\Tests\Support\MockerExtension;
 use PHPUnit\Framework\Attributes\{Group, RequiresOperatingSystemFamily, TestWith};
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Xepozz\InternalMocker\MockerState;
 
 use function is_array;
@@ -19,6 +22,98 @@ use function is_array;
 final class SnapshotStoreTest extends TestCase
 {
     private string $path = '';
+
+    public function testCleanupKeepsFilesTheStoreDidNotWrite(): void
+    {
+        $store = $this->store();
+
+        $store->writeSnapshot(
+            new DebugSnapshot($this->summary('first', 1.0), [], []),
+            10,
+        );
+
+        file_put_contents("{$this->path}/notes.json", '{}');
+        file_put_contents("{$this->path}/config.json", '{"name":"app"}');
+        file_put_contents("{$this->path}/7.json", '{"version":4}');
+
+        $store->writeSnapshot(
+            new DebugSnapshot($this->summary('second', 2.0), [], []),
+            10,
+        );
+
+        self::assertFileExists(
+            "{$this->path}/notes.json",
+            'A JSON file without the snapshot envelope must be kept.',
+        );
+        self::assertFileExists(
+            "{$this->path}/config.json",
+            'Another application file must be kept.',
+        );
+        self::assertFileExists(
+            "{$this->path}/7.json",
+            'A file whose name is not a tag must be kept even with an envelope.',
+        );
+        self::assertSame(
+            ['second', 'first'],
+            array_keys($store->loadManifest()),
+            'Unrelated files must not enter the history.',
+        );
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testCleanupKeepsUnreadableFiles(): void
+    {
+        $store = $this->store();
+
+        $store->writeSnapshot(
+            new DebugSnapshot($this->summary('first', 1.0), [], []),
+            10,
+        );
+
+        file_put_contents("{$this->path}/locked.json", '{"version":4}');
+        chmod("{$this->path}/locked.json", 0o000);
+
+        try {
+            $store->writeSnapshot(
+                new DebugSnapshot($this->summary('second', 2.0), [], []),
+                10,
+            );
+        } finally {
+            chmod("{$this->path}/locked.json", 0o600);
+        }
+
+        self::assertFileExists(
+            "{$this->path}/locked.json",
+            'A file whose envelope cannot be read must be kept.',
+        );
+    }
+
+    public function testCleanupReapsTemporaryFilesAbandonedByAnInterruptedWrite(): void
+    {
+        $store = $this->store();
+
+        $store->writeSnapshot(
+            new DebugSnapshot($this->summary('first', 1.0), [], []),
+            10,
+        );
+
+        file_put_contents("{$this->path}/.debug-remainder", 'partial');
+
+        $store->writeSnapshot(
+            new DebugSnapshot($this->summary('second', 2.0), [], []),
+            10,
+        );
+
+        self::assertSame(
+            [],
+            glob("{$this->path}/.debug-*"),
+            'An abandoned temporary file must be removed under the write lock.',
+        );
+        self::assertNotNull(
+            $store->readSnapshot('first'),
+            'Reaping temporaries must not touch committed snapshots.',
+        );
+    }
 
     public function testClearInitializesEmptyStorage(): void
     {
@@ -278,7 +373,7 @@ final class SnapshotStoreTest extends TestCase
         mkdir($this->path, recursive: true);
 
         file_put_contents("{$this->path}/index.json", '{invalid');
-        file_put_contents("{$this->path}/stale.json", '{}');
+        file_put_contents("{$this->path}/stale.json", '{"version":3}');
 
         $summary = $this->summary('current', 1_700_000_000.0);
 
@@ -328,13 +423,13 @@ final class SnapshotStoreTest extends TestCase
             array_keys($store->loadManifest()),
             'Only valid envelopes may rebuild.',
         );
-        self::assertFileDoesNotExist(
+        self::assertFileExists(
             "{$this->path}/7.json",
-            'Invalid tag file must be removed during reconciliation.',
+            'A file whose name is not a tag is not a snapshot of the store and must be kept.',
         );
-        self::assertFileDoesNotExist(
+        self::assertFileExists(
             "{$this->path}/empty.json",
-            'Empty snapshot must be removed during reconciliation.',
+            'An empty file carries no snapshot envelope and must be kept.',
         );
     }
 
@@ -540,6 +635,124 @@ final class SnapshotStoreTest extends TestCase
         );
     }
 
+    public function testMissingManifestRebuildsHistoryBeforeAZeroSizeEviction(): void
+    {
+        $store = $this->store();
+
+        $store->writeSnapshot(
+            new DebugSnapshot($this->summary('first', 1.0), [], []),
+            10,
+        );
+
+        unlink("{$this->path}/index.json");
+
+        $removed = $store->writeSnapshot(
+            new DebugSnapshot($this->summary('second', 2.0), [], []),
+            0,
+        );
+
+        self::assertSame(
+            ['first', 'second'],
+            array_map(static fn(RequestSummary $summary): string => $summary->tag, $removed),
+            'Rebuilt and new entries must both be reported as evicted.',
+        );
+        self::assertSame(
+            [],
+            $store->loadManifest(),
+            'A zero history size must retain no entry.',
+        );
+        self::assertFileDoesNotExist(
+            "{$this->path}/first.json",
+            'An evicted rebuilt snapshot must be removed.',
+        );
+    }
+
+    public function testMissingManifestRebuildsValidSnapshotHistory(): void
+    {
+        $store = $this->store();
+
+        $store->writeSnapshot(
+            new DebugSnapshot($this->summary('first', 1.0), [], []),
+            10,
+        );
+
+        unlink("{$this->path}/index.json");
+
+        $missing = $store->loadManifestResult();
+
+        self::assertSame(
+            [],
+            $missing->entries,
+            'A missing index must still read as an empty history.',
+        );
+        self::assertNull(
+            $missing->error,
+            'A missing index must not be reported as a read failure.',
+        );
+
+        $store->writeSnapshot(
+            new DebugSnapshot($this->summary('second', 2.0), [], []),
+            10,
+        );
+
+        self::assertSame(
+            ['second', 'first'],
+            array_keys($store->loadManifest()),
+            'A lost index must be rebuilt before the new entry is appended.',
+        );
+        self::assertNotNull(
+            $store->readSnapshot('first'),
+            'A snapshot written before the index was lost must survive the next write.',
+        );
+    }
+
+    public function testPersistedPanelFailureRetainsNoSecretInPlainOrEncodedText(): void
+    {
+        $store = $this->store();
+
+        $store->writeSnapshot(
+            new DebugSnapshot(
+                $this->summary('failed', 1.0),
+                [],
+                [
+                    'demo' => PanelFailure::fromThrowable(
+                        PanelFailure::CAPTURE,
+                        new RuntimeException("password=CANARY\xFF", 0, new LogicException("bytes \xFE token=INNER")),
+                    ),
+                ],
+            ),
+            10,
+        );
+
+        $stored = (string) file_get_contents("{$this->path}/failed.json");
+
+        preg_match_all('~\(binary: base64 ([A-Za-z0-9+/=]+)\)~', $stored, $labels);
+
+        $decoded = implode('', array_map(static fn(string $data): string => (string) base64_decode($data, true), $labels[1]));
+
+        self::assertNotSame(
+            '',
+            $decoded,
+            'The binary text of the previous exception must stay base64-encoded.',
+        );
+
+        foreach (['CANARY', 'INNER'] as $secret) {
+            self::assertStringNotContainsString(
+                $secret,
+                $stored . $decoded,
+                "Neither the stored JSON nor its decoded binary labels may retain '{$secret}'.",
+            );
+        }
+
+        $failure = $store->readSnapshot('failed')?->failures['demo'] ?? null;
+
+        self::assertSame(
+            'password=[redacted]',
+            $failure?->exception->getMessage(),
+            'The hydrated failure must carry the redacted message.',
+        );
+    }
+
     public function testPreparedFirstWriteTransactionRemovesPartialFiles(): void
     {
         mkdir($this->path, recursive: true);
@@ -733,7 +946,10 @@ final class SnapshotStoreTest extends TestCase
             2,
         );
 
-        file_put_contents("{$this->path}/orphan.json", '{}');
+        file_put_contents(
+            "{$this->path}/orphan.json",
+            json_encode(new DebugSnapshot($this->summary('orphan', 1.0), [], []), JSON_THROW_ON_ERROR),
+        );
 
         for ($index = 0; $index < 13; $index++) {
             $summary = $this->summary("tag-{$index}", 1_700_000_000.0 + $index);
@@ -767,7 +983,7 @@ final class SnapshotStoreTest extends TestCase
             10,
         );
 
-        file_put_contents("{$this->path}/orphan.json", '{}');
+        file_put_contents("{$this->path}/orphan.json", '{"version":4}');
 
         $store->writeSnapshot(
             new DebugSnapshot($this->summary('newer', 2.0), [], []),
@@ -1148,6 +1364,71 @@ final class SnapshotStoreTest extends TestCase
             new DebugSnapshot($summary, [], []),
             10,
         );
+    }
+
+    /**
+     * Writes `1` the prepared journal, `2` the snapshot, `3` the manifest, and `4` the committed journal.
+     */
+    #[TestWith([1])]
+    #[TestWith([2])]
+    #[TestWith([3])]
+    #[TestWith([4])]
+    public function testThrowStorageExceptionWhenATemporaryFileIsWrittenShort(int $shortWrite): void
+    {
+        $store = $this->store();
+
+        $store->writeSnapshot(
+            new DebugSnapshot($this->summary('current', 1.0), ['panel' => ['value' => 1]], []),
+            10,
+        );
+
+        $temporaryFileCalls = 0;
+
+        MockerState::addCondition(
+            'PHPForge\\Debug\\Storage',
+            'tempnam',
+            [$this->path, '.debug-'],
+            static function (string $directory, string $prefix) use (&$temporaryFileCalls, $shortWrite): string|false {
+                MockerExtension::resetDefaults();
+
+                if (++$temporaryFileCalls === $shortWrite) {
+                    // The next write reports nine bytes without writing them, as a full disk can.
+                    MockerState::addCondition('PHPForge\\Debug\\Storage', 'file_put_contents', [], 9, true);
+                }
+
+                return tempnam($directory, $prefix);
+            },
+        );
+
+        $this->expectException(StorageException::class);
+        $this->expectExceptionMessage(
+            'Unable to write temporary debug data file',
+        );
+
+        try {
+            $store->writeSnapshot(
+                new DebugSnapshot($this->summary('current', 2.0), ['panel' => ['value' => 2]], []),
+                10,
+            );
+        } finally {
+            MockerExtension::resetDefaults();
+
+            self::assertSame(
+                ['panel' => ['value' => 1]],
+                $store->readSnapshot('current')?->panels,
+                'The previous snapshot must stay readable after a short write.',
+            );
+            self::assertSame(
+                1.0,
+                ($store->loadManifest()['current'] ?? null)?->time,
+                'The previous manifest entry must be preserved.',
+            );
+            self::assertSame(
+                [],
+                glob("{$this->path}/.debug-*"),
+                'Neither a partial temporary file nor a journal may remain.',
+            );
+        }
     }
 
     public function testThrowStorageExceptionWhenClearCannotAcquireTheExclusiveLock(): void

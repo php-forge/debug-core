@@ -60,7 +60,16 @@ final class MockerExtension implements Extension
         $mocks = [];
 
         foreach (
-            ['function_exists', 'ob_get_clean', 'ob_start', 'phpinfo', 'posix_getpwuid', 'posix_getuid'] as $name
+            [
+                'function_exists',
+                'ob_get_clean',
+                'ob_start',
+                'phpinfo',
+                'posix_getpwuid',
+                'posix_getuid',
+                'preg_replace',
+                'preg_replace_callback',
+            ] as $name
         ) {
             $mocks[] = [
                 'namespace' => 'PHPForge\Debug\PhpInfo',

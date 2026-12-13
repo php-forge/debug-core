@@ -370,6 +370,31 @@ final class HistoryCellRendererTest extends TestCase
         );
     }
 
+    public function testRenderStatusCellRendersConsoleExitCodes(): void
+    {
+        self::assertSame(
+            <<<HTML
+            <span class="yii-debug-badge yii-debug-status-2xx">0</span>
+            HTML,
+            HistoryCellRenderer::renderStatusCell(self::row(['method' => 'CONSOLE', 'statusCode' => 0])),
+            "A console exit code '0' must read as a success.",
+        );
+        self::assertSame(
+            <<<HTML
+            <span class="yii-debug-badge yii-debug-status-5xx">1</span>
+            HTML,
+            HistoryCellRenderer::renderStatusCell(self::row(['method' => 'CONSOLE', 'statusCode' => 1])),
+            "A console exit code '1' must read as a failure.",
+        );
+        self::assertSame(
+            <<<HTML
+            <span class="yii-debug-badge yii-debug-status-5xx">200</span>
+            HTML,
+            HistoryCellRenderer::renderStatusCell(self::row(['method' => 'CONSOLE', 'statusCode' => 200])),
+            "A console exit code '200' must not read as an HTTP success.",
+        );
+    }
+
     public function testRenderStatusCellRendersUncapturedPillForZeroCode(): void
     {
         self::assertSame(

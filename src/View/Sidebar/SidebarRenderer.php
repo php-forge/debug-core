@@ -106,7 +106,7 @@ final class SidebarRenderer
                 Span::tag()
                     ->class('yii-debug-snapshot-status ' . Css::status($snapshot->statusVariant))
                     ->addDataAttribute('snapshot-field', 'status')
-                    ->content($snapshot->statusCode > 0 ? (string) $snapshot->statusCode : '–'),
+                    ->content(Vocabulary::outcomeLabel($snapshot->method, $snapshot->statusCode)),
                 $time,
                 $ajax,
             );

@@ -6,6 +6,7 @@ namespace PHPForge\Debug\Panel\Event;
 
 use PHPForge\Debug\Capture\CapturePolicy;
 
+use function array_key_exists;
 use function array_slice;
 use function count;
 use function dirname;
@@ -13,7 +14,6 @@ use function in_array;
 use function is_string;
 use function mb_strcut;
 use function min;
-use function str_replace;
 use function strlen;
 use function strstr;
 
@@ -23,20 +23,30 @@ use function strstr;
 final class EventCapture
 {
     /**
+     * Maximum bytes kept per context key.
+     */
+    private const int MAX_KEY_BYTES = 128;
+
+    /**
      * Bounds and sanitizes the adapter-selected context fields.
      *
+     * Keys are cut at 128 bytes; a key that collides with an earlier one after the cut gets a ` #2`, ` #3` suffix
+     * instead of overwriting it.
+     *
      * @param array<string, string> $fields Adapter-selected fields only.
+     * @param CapturePolicy|null $capturePolicy Host policy deciding which keys and text fragments are redacted, or
+     * `null` for the default policy.
      *
      * @return array<string, string> At most sixteen sanitized fields, with sensitive values replaced by `[redacted]`.
      */
-    public static function context(array $fields): array
+    public static function context(array $fields, CapturePolicy|null $capturePolicy = null): array
     {
-        $policy = new CapturePolicy();
+        $policy = $capturePolicy ?? new CapturePolicy();
 
         $result = [];
 
         foreach (array_slice($fields, 0, 16, true) as $key => $value) {
-            $result[mb_strcut($key, 0, 128)] = self::text(
+            $result[self::uniqueKey(mb_strcut($key, 0, self::MAX_KEY_BYTES), $result)] = self::text(
                 $policy->isSensitiveKey($key) ? '[redacted]' : $policy->redactText($value),
             );
         }
@@ -94,8 +104,27 @@ final class EventCapture
 
         $value = $prefix === false ? $value : $prefix;
 
-        $value = str_replace("\0", '', $value);
-
         return strlen($value) > 2048 ? mb_strcut($value, 0, 2036) . ' [truncated]' : $value;
+    }
+
+    /**
+     * Returns a key not yet used by the context, keeping earlier fields when a cut key collides.
+     *
+     * @param string $key Bounded key of the field to store.
+     * @param array<string, string> $result Fields already stored.
+     *
+     * @return string `$key` when free; otherwise `$key` shortened to fit a ` #2`, ` #3`, ... suffix within
+     * {@see self::MAX_KEY_BYTES} bytes.
+     */
+    private static function uniqueKey(string $key, array $result): string
+    {
+        $candidate = $key;
+
+        for ($suffix = 2; array_key_exists($candidate, $result); $suffix++) {
+            $tag = " #{$suffix}";
+            $candidate = mb_strcut($key, 0, self::MAX_KEY_BYTES - strlen($tag)) . $tag;
+        }
+
+        return $candidate;
     }
 }

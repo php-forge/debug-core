@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Debug\Tests\Storage;
 
 use LogicException;
+use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Storage\{DebugArray, ExceptionSnapshot, HydrationException};
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -16,6 +17,50 @@ use RuntimeException;
 #[Group('storage')]
 final class ExceptionSnapshotTest extends TestCase
 {
+    public function testThrowableCaptureAppliesTheGivenPolicyToTheWholeChain(): void
+    {
+        $policy = new CapturePolicy(
+            sensitiveKeys: ['member'],
+            sensitiveKeyPrefixes: ['private_'],
+            sensitiveKeyPatterns: ['~^pin-\d+$~'],
+        );
+
+        $throwable = new RuntimeException(
+            'member=OUTER',
+            0,
+            new LogicException('private_code=INNER; pin-7=DEEP; visible=kept'),
+        );
+
+        $snapshot = ExceptionSnapshot::fromThrowable($throwable, $policy);
+
+        self::assertSame(
+            'member=[redacted]',
+            $snapshot->getMessage(),
+            'The exact key rule must mask the outer message.',
+        );
+        self::assertSame(
+            'private_code=[redacted]; pin-7=[redacted]; visible=kept',
+            $snapshot->getPrevious()?->getMessage(),
+            'Prefix and pattern rules must reach the previous throwable.',
+        );
+
+        $serialized = json_encode($snapshot, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+
+        foreach (['OUTER', 'INNER', 'DEEP'] as $secret) {
+            self::assertStringNotContainsString(
+                $secret,
+                $serialized,
+                "Neither message nor aggregate string may retain '{$secret}'.",
+            );
+        }
+
+        self::assertSame(
+            'member=OUTER',
+            ExceptionSnapshot::fromThrowable($throwable)->getMessage(),
+            'Without a policy the default rules must apply.',
+        );
+    }
+
     public function testThrowableCapturePreservesTraceFrameFileAndLine(): void
     {
         $line = __LINE__ + 3;
@@ -39,13 +84,48 @@ final class ExceptionSnapshotTest extends TestCase
         );
     }
 
+    public function testThrowableCaptureRedactsBinaryTextBeforeEncodingIt(): void
+    {
+        $throwable = new RuntimeException(
+            "password=CANARY\xFF",
+            0,
+            new LogicException("bytes \xFE token=INNER"),
+        );
+
+        $snapshot = ExceptionSnapshot::fromThrowable($throwable);
+
+        self::assertSame(
+            'password=[redacted]',
+            $snapshot->getMessage(),
+            'The secret and the binary byte after it must be masked together.',
+        );
+        self::assertSame(
+            '(binary: base64 ' . base64_encode("bytes \xFE token=[redacted]") . ')',
+            $snapshot->getPrevious()?->getMessage(),
+            'Binary text must be encoded only after its secret is masked.',
+        );
+
+        $serialized = json_encode($snapshot, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+
+        self::assertStringNotContainsString(
+            'CANARY',
+            $serialized . self::decodeBinaryLabels($serialized),
+            'Neither plain nor encoded text may retain the outer secret.',
+        );
+        self::assertStringNotContainsString(
+            'INNER',
+            $serialized . self::decodeBinaryLabels($serialized),
+            'Neither plain nor encoded text may retain the previous secret.',
+        );
+    }
+
     public function testThrowableCaptureRedactsMessagesAndOmitsTraceArguments(): void
     {
         $throwable = $this->exceptionContainingSecret('do-not-persist');
 
         $snapshot = ExceptionSnapshot::fromThrowable($throwable);
 
-        $serialized = json_encode($snapshot, JSON_THROW_ON_ERROR);
+        $serialized = json_encode($snapshot, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 
         self::assertStringNotContainsString(
             'do-not-persist',
@@ -62,6 +142,7 @@ final class ExceptionSnapshotTest extends TestCase
             self::assertSame([], $frame['args'] ?? null, 'Newly captured trace frames must omit argument values.');
         }
     }
+
     public function testThrowableRoundTripsThroughJson(): void
     {
         $throwable = new RuntimeException('outer failure', 42, new LogicException('inner failure', 7));
@@ -158,6 +239,34 @@ final class ExceptionSnapshotTest extends TestCase
         );
     }
 
+    public function testThrowableWhoseStringConversionFailsUsesTheRedactedFallback(): void
+    {
+        $throwable = new class ("password=CANARY\xFF") extends RuntimeException {
+            /**
+             * Simulates a failing throwable string conversion.
+             *
+             * @return string Throwable text.
+             */
+            public function __toString(): string
+            {
+                throw new LogicException('cannot stringify');
+            }
+        };
+
+        $fallback = (string) ExceptionSnapshot::fromThrowable($throwable);
+
+        self::assertSame(
+            $throwable::class . ': password=[redacted]',
+            $fallback,
+            'The fallback string must be masked before it is encoded.',
+        );
+        self::assertStringNotContainsString(
+            'CANARY',
+            self::decodeBinaryLabels($fallback),
+            'An encoded fallback must not retain the secret.',
+        );
+    }
+
     public function testThrowableWithInvalidUtf8MessageRemainsJsonSafe(): void
     {
         $snapshot = ExceptionSnapshot::fromThrowable(new RuntimeException("\xB1\x31"));
@@ -245,6 +354,16 @@ final class ExceptionSnapshotTest extends TestCase
             $frame['short_class'] ?? null,
             'Short class must exclude its namespace.',
         );
+    }
+
+    /**
+     * Returns the decoded bytes of every `(binary: base64 ...)` label found in the text.
+     */
+    private static function decodeBinaryLabels(string $text): string
+    {
+        preg_match_all('~\(binary: base64 ([A-Za-z0-9+/=]+)\)~', $text, $matches);
+
+        return implode('', array_map(static fn(string $data): string => (string) base64_decode($data, true), $matches[1]));
     }
 
     /**

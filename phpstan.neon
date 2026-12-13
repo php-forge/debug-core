@@ -5,6 +5,8 @@ parameters:
     level: max
 
     paths:
+        - benchmarks
+        - tally.php
         - src
         - tests
 

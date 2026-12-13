@@ -52,6 +52,8 @@ globalThis.XMLHttpRequest = function XMLHttpRequest() {
  * request to DONE itself.
  */
 globalThis.XMLHttpRequest.prototype.open = function open() {
+  this.openArguments = Array.from(arguments);
+
   if (throwNextOpen) {
     throwNextOpen = false;
 
@@ -94,6 +96,7 @@ globalThis.XMLHttpRequest.prototype.getResponseHeader =
 
 const { requestStack, toolbars } = await import("../src/toolbar/state.js");
 const { trackRequests } = await import("../src/toolbar/messaging.js");
+const { renderAjaxMenu } = await import("../src/toolbar/render.js");
 
 test("fetch tracking supports URL-bearing request polyfills", async () => {
   var input = { url: "/api/items" };
@@ -563,4 +566,71 @@ test("a failed XHR is finalized exactly once when more failures follow", () => {
   assert.equal(lastRequest().profile, undefined);
   assert.equal(lastRequest().duration, undefined);
   assert.equal(xhr.listeners.get("readystatechange").size, 0);
+});
+
+test("the request stack keeps paths only and tracks the page origin, not its host", async () => {
+  /* Earlier cases filled the bounded stack; start from an empty one. */
+  requestStack.splice(0);
+
+  var startIndex = requestStack.length;
+  var fetchCallsBefore = fetchCalls.length;
+  var xhr = new XMLHttpRequest();
+
+  await window.fetch("/orders?token=CANARY&ok=1#receipt");
+  await window.fetch("http://example.test/report?token=CANARY");
+  xhr.open("POST", "https://example.test/api/save?token=CANARY#form");
+  xhr.readyState = 4;
+  xhr.status = 200;
+  xhr.headers = { "X-Debug-Link": "/debug/view?tag=saved#log" };
+  xhr.dispatch("readystatechange");
+  await Promise.resolve();
+
+  assert.equal(
+    requestStack.length,
+    startIndex + 2,
+    "A same-host URL on another scheme is another origin and stays untracked.",
+  );
+  assert.equal(requestStack[startIndex].url, "/orders");
+  assert.equal(
+    requestStack[startIndex + 1].url,
+    "https://example.test/api/save",
+  );
+  assert.equal(
+    requestStack[startIndex + 1].profilerUrl,
+    "/debug/view?tag=saved#log",
+    "The capture link must keep its own query and fragment.",
+  );
+  assert.equal(
+    fetchCalls[fetchCallsBefore].input,
+    "/orders?token=CANARY&ok=1#receipt",
+    "The fetch request must reach the network unchanged.",
+  );
+  assert.deepEqual(
+    xhr.openArguments,
+    ["POST", "https://example.test/api/save?token=CANARY#form"],
+    "The XHR request must reach the network unchanged.",
+  );
+
+  var markup = renderAjaxMenu({
+    activeUrl: null,
+    ajaxRequests: requestStack.slice(startIndex),
+    data: {},
+    withTheme(url) {
+      return url;
+    },
+  });
+
+  assert.equal(
+    markup.includes("CANARY"),
+    false,
+    "Query values must not reach the AJAX menu.",
+  );
+  assert.equal(markup.includes("receipt"), false, "Fragments must not either.");
+  assert.equal(markup.includes('title="/orders"'), true);
+  assert.equal(
+    markup.includes(
+      '<span class="ajax-url">https://example.test/api/save</span>',
+    ),
+    true,
+  );
 });

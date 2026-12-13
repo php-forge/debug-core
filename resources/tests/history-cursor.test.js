@@ -106,6 +106,9 @@ function fieldElement(field) {
     getAttribute(name) {
       return this.attributes[name] ?? null;
     },
+    removeAttribute(name) {
+      delete this.attributes[name];
+    },
     setAttribute(name, value) {
       this.attributes[name] = value;
     },
@@ -344,7 +347,11 @@ test("older clicks walk toward the oldest row and refresh every snapshot facet",
   assert.equal(methodField.textContent, "");
   assert.equal(methodField.classList.contains("yii-debug-verb-other"), true);
   assert.equal(urlField.textContent, "");
-  assert.equal(urlField.attributes.title, "wtf:");
+  assert.equal(
+    "title" in urlField.attributes,
+    false,
+    "A row without a URL must not keep the previous capture's title.",
+  );
   assert.equal(statusField.textContent, "–");
   assert.equal(statusField.classList.contains("yii-debug-status-none"), true);
   assert.equal(timeField.hidden, true);
@@ -444,7 +451,19 @@ test("oldest jumps to the bottom row and newer steps back toward the top", () =>
   assert.equal(oldestButton.disabled, false);
 
   click(newerButton);
+
+  assertCursorAt(4);
+  assert.equal(
+    "title" in urlField.attributes,
+    false,
+    "Moving back onto a row without a URL must clear the stale title.",
+  );
+
   click(newerButton);
+
+  assertCursorAt(3);
+  assert.equal(urlField.attributes.title, "wtf:");
+
   click(newerButton);
   click(newerButton);
 

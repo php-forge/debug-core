@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Debug\Tests\Collector;
 
 use InvalidArgumentException;
+use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Collector\CollectorCoordinator;
 use PHPForge\Debug\Exception\Message;
 use PHPForge\Debug\Storage\{PanelFailure, RequestSummary};
@@ -20,6 +21,35 @@ use Throwable;
 #[Group('collector')]
 final class CollectorCoordinatorTest extends TestCase
 {
+    public function testCaptureAppliesTheGivenPolicyToCollectorFailures(): void
+    {
+        $coordinator = new CollectorCoordinator(
+            [
+                new CollectorFixture(
+                    'broken',
+                    failCapture: true,
+                    captureFailureMessage: 'member=CANARY',
+                ),
+            ],
+        );
+
+        $policy = (new CapturePolicy())->withAdditionalSensitiveKeys(['member']);
+
+        $redacted = $coordinator->capture($this->summary(), $policy)->failures['broken'] ?? null;
+        $default = $coordinator->capture($this->summary())->failures['broken'] ?? null;
+
+        self::assertSame(
+            'member=[redacted]',
+            $redacted?->exception->getMessage(),
+            'The host policy must redact the captured failure.',
+        );
+        self::assertSame(
+            'member=CANARY',
+            $default?->exception->getMessage(),
+            'Without a policy the default rules must apply.',
+        );
+    }
+
     public function testCaptureIsolatesCollectorFailure(): void
     {
         $coordinator = new CollectorCoordinator(
@@ -115,7 +145,10 @@ final class CollectorCoordinatorTest extends TestCase
         $second = new CollectorFixture('app.second');
 
         self::assertSame(
-            ['app.first' => $first, 'app.second' => $second],
+            [
+                'app.first' => $first,
+                'app.second' => $second,
+            ],
             (new CollectorCoordinator([$first, $second]))->collectors(),
             'Registration order must be preserved, keyed by stable ID.',
         );

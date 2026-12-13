@@ -208,6 +208,35 @@ test("toolbar URL normalization enforces the same-origin HTTP boundary", () => {
   );
 });
 
+test("toolbar URL normalization keeps fragments and tells unequal fragments apart", () => {
+  var location = "https://example.test/";
+
+  assert.equal(
+    normalizeToolbarUrl("/debug/view#details", location),
+    "/debug/view#details",
+  );
+  assert.equal(
+    normalizeToolbarUrl("https://example.test/debug/view?tag=1#log", location),
+    "https://example.test/debug/view?tag=1#log",
+  );
+  assert.equal(
+    sameToolbarUrl("/debug/view#details", "/debug/view#summary", location),
+    false,
+  );
+  assert.equal(
+    sameToolbarUrl("/debug/view#details", "/debug/view", location),
+    false,
+  );
+  assert.equal(
+    sameToolbarUrl(
+      "/debug/view#details",
+      "https://example.test/debug/view#details",
+      location,
+    ),
+    true,
+  );
+});
+
 test("toolbar link renderers drop unsafe navigation targets", () => {
   var location = "https://example.test/";
 

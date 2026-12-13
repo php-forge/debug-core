@@ -145,13 +145,21 @@ final readonly class ExceptionSnapshot implements JsonSerializable, Stringable
     /**
      * Captures a throwable and its previous-exception chain without executable state.
      *
+     * The message and the string form of every throwable in the chain are redacted by the policy before binary text is
+     * made JSON-safe, so an encoded representation never carries a secret the policy would have masked.
+     *
      * @param Throwable $throwable Throwable to capture.
+     * @param CapturePolicy|null $capturePolicy Host policy applied to the whole chain, or `null` for the default policy.
      *
      * @return self Captured throwable snapshot.
      */
-    public static function fromThrowable(#[SensitiveParameter] Throwable $throwable): self
-    {
-        $capturePolicy = new CapturePolicy();
+    public static function fromThrowable(
+        #[SensitiveParameter]
+        Throwable $throwable,
+        CapturePolicy|null $capturePolicy = null,
+    ): self {
+        $capturePolicy ??= new CapturePolicy();
+
         $trace = [];
 
         foreach ($throwable->getTrace() as $entry) {
@@ -177,15 +185,17 @@ final readonly class ExceptionSnapshot implements JsonSerializable, Stringable
             $toString = $throwable::class . ': ' . $throwable->getMessage();
         }
 
+        $previous = $throwable->getPrevious();
+
         return new self(
             class: Json::safeString($throwable::class),
-            message: $capturePolicy->redactText(Json::safeString($throwable->getMessage())),
+            message: Json::safeString($capturePolicy->redactText($throwable->getMessage())),
             code: $code,
             file: Json::safeString($throwable->getFile()),
             line: $throwable->getLine(),
             trace: $trace,
-            toString: $capturePolicy->redactText(Json::safeString($toString)),
-            previous: $throwable->getPrevious() !== null ? self::fromThrowable($throwable->getPrevious()) : null,
+            toString: Json::safeString($capturePolicy->redactText($toString)),
+            previous: $previous !== null ? self::fromThrowable($previous, $capturePolicy) : null,
         );
     }
 

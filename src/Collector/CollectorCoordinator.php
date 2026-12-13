@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Debug\Collector;
 
 use InvalidArgumentException;
+use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\CollectorInterface;
 use PHPForge\Debug\Exception\Message;
 use PHPForge\Debug\Instrumentation\InstrumentationGuard;
@@ -64,10 +65,12 @@ final class CollectorCoordinator
      * Captures every collector into one versioned request snapshot.
      *
      * @param RequestSummary $summary Captured request metadata.
+     * @param CapturePolicy|null $capturePolicy Host policy redacting collector failures, or `null` for the default
+     * policy.
      *
      * @return DebugSnapshot Captured request envelope.
      */
-    public function capture(RequestSummary $summary): DebugSnapshot
+    public function capture(RequestSummary $summary, CapturePolicy|null $capturePolicy = null): DebugSnapshot
     {
         $panels = [];
         $failures = [];
@@ -83,6 +86,7 @@ final class CollectorCoordinator
                 $failures[$id] = PanelFailure::fromThrowable(
                     PanelFailure::CAPTURE,
                     $throwable,
+                    $capturePolicy,
                 );
             }
         }

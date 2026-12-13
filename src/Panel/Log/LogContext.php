@@ -198,6 +198,9 @@ final class LogContext
     /**
      * Returns a JSON-safe string leaf, redacted by the policy and cut at {@see self::MAX_STRING_BYTES} bytes.
      *
+     * Redaction runs on the original bytes, before binary text is encoded, so the encoded form never carries a secret
+     * the policy would have masked.
+     *
      * @param string $value Raw string leaf.
      * @param CapturePolicy $policy Host redaction policy.
      *
@@ -205,7 +208,7 @@ final class LogContext
      */
     private static function text(#[SensitiveParameter] string $value, CapturePolicy $policy): string
     {
-        $value = $policy->redactText(Json::safeString($value));
+        $value = Json::safeString($policy->redactText($value));
 
         return strlen($value) > self::MAX_STRING_BYTES
             ? mb_strcut($value, 0, self::MAX_STRING_BYTES - strlen(self::TRUNCATED)) . self::TRUNCATED

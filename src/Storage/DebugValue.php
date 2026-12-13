@@ -463,11 +463,12 @@ final readonly class DebugValue implements JsonSerializable
 
         if (is_array($value)) {
             $entries = [];
+            $keys = [];
 
             foreach ($value as $key => $entry) {
                 $entries[] = [
                     'keyType' => is_int($key) ? 'int' : 'string',
-                    'key' => is_int($key) ? $key : Json::safeString($key),
+                    'key' => is_int($key) ? $key : self::uniqueKey(Json::safeString($key), $keys),
                     'value' => self::normalize($entry, $depth + 1, $nodes, $objects),
                 ];
 
@@ -487,11 +488,12 @@ final readonly class DebugValue implements JsonSerializable
             $objects->offsetSet($value);
 
             $entries = [];
+            $keys = [];
 
             foreach (get_object_vars($value) as $key => $entry) {
                 $entries[] = [
                     'keyType' => 'string',
-                    'key' => Json::safeString((string) $key),
+                    'key' => self::uniqueKey(Json::safeString((string) $key), $keys),
                     'value' => self::normalize($entry, $depth + 1, $nodes, $objects),
                 ];
 
@@ -560,10 +562,14 @@ final readonly class DebugValue implements JsonSerializable
     private static function taggedObject(mixed $value, string $path, string &$type): Payload
     {
         $payload = Payload::object($value, $path);
+
         $rawType = $payload->raw('type');
 
         if (!is_string($rawType)) {
-            throw HydrationException::at("{$path}.type", 'a string');
+            throw HydrationException::at(
+                "{$path}.type",
+                'a string',
+            );
         }
 
         $type = match ($rawType) {
@@ -584,5 +590,27 @@ final readonly class DebugValue implements JsonSerializable
         };
 
         return $payload->shape(self::SHAPES[$type]);
+    }
+
+    /**
+     * Returns a key not yet used on the level, keeping earlier entries when a key converted to its JSON-safe label
+     * collides with another key.
+     *
+     * @param string $key JSON-safe key of the entry to store.
+     * @param array<array-key, string> $keys Keys already used on the level, updated in place.
+     *
+     * @return string `$key` when free; otherwise `$key` followed by the first free ` #2`, ` #3`, ... suffix.
+     */
+    private static function uniqueKey(string $key, array &$keys): string
+    {
+        $candidate = $key;
+
+        for ($suffix = 2; isset($keys[$candidate]); $suffix++) {
+            $candidate = "{$key} #{$suffix}";
+        }
+
+        $keys[$candidate] = $candidate;
+
+        return $candidate;
     }
 }

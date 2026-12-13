@@ -15,6 +15,7 @@ use PHPForge\Debug\PhpInfo\{
 use PHPForge\Debug\Tests\Provider\PhpInfoDataNormalizerProvider;
 use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 use Xepozz\InternalMocker\MockerState;
 
 /**
@@ -193,7 +194,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             <<<HTML
@@ -379,7 +386,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         <table><tr><td class="e"> Calendar backends </td><td class="v"> mysql, pgsql, sqlite </td></tr></table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             [
@@ -420,7 +433,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             <<<HTML
@@ -446,7 +465,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             <<<HTML
@@ -469,7 +494,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         <table><tr><td class="e">Tokenizer Support</td><td class="v">enabled</td></tr></table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         $tile = $view->compactModules[0]->tiles[0] ?? null;
 
@@ -506,6 +537,50 @@ final class PhpInfoDataNormalizerTest extends TestCase
             PhpInfoTile::KIND_TEXT,
             $tile->kind,
             "Token-list candidates with whitespace inside an entry must fall back to 'KIND_TEXT'.",
+        );
+    }
+
+    public function testFromOutputDropsASensitiveRowWhoseValueCannotBeReplaced(): void
+    {
+        $normalizer = new ReflectionClass(PhpInfoDataNormalizer::class);
+
+        MockerState::addCondition(
+            'PHPForge\Debug\PhpInfo',
+            'preg_replace',
+            [
+                $normalizer->getConstant('VALUE_CELL_PATTERN'),
+                $normalizer->getConstant('REDACTED_VALUE_CELL'),
+                '<th scope="row" class="e">DB_PASSWORD</th><td class="v">FIRST</td>',
+            ],
+            null,
+        );
+
+        $body = <<<'HTML'
+        <h2>Environment</h2>
+        <table>
+        <tr class="h"><th>Variable</th><th>Value</th></tr>
+        <tr><td class="e">DB_PASSWORD</td><td class="v">FIRST</td></tr>
+        <tr><td class="e">APP_NAME</td><td class="v">visible</td></tr>
+        </table>
+        HTML;
+
+        $html = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        )->modulesHtml;
+
+        self::assertStringNotContainsString(
+            'FIRST',
+            $html,
+            'A value that cannot be replaced must not be rendered.',
+        );
+        self::assertStringContainsString(
+            '<th scope="row" class="e">APP_NAME</th><td class="v">visible</td>',
+            $html,
+            'Rows that need no redaction must stay visible.',
         );
     }
 
@@ -577,7 +652,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             4,
@@ -629,6 +710,66 @@ final class PhpInfoDataNormalizerTest extends TestCase
         );
     }
 
+    public function testFromOutputHidesUrlBearingVariableValues(): void
+    {
+        $body = <<<'HTML'
+        <h2>PHP Variables</h2>
+        <table>
+        <tr class="h"><th>Variable</th><th>Value</th></tr>
+        <tr><td class="e">$_SERVER['REQUEST_URI']</td><td class="v">/orders?token=FIRST</td></tr>
+        <tr><td class="e">$_SERVER['QUERY_STRING']</td><td class="v">code=SECOND</td></tr>
+        <tr><td class="e">$_SERVER['HTTP_REFERER']</td><td class="v">https://example.test/?sid=THIRD</td></tr>
+        <tr><td class="e">HTTP_REFERRER</td><td class="v">https://example.test/?sid=FOURTH</td></tr>
+        <tr><td class="e">$_SERVER['SCRIPT_URL']</td><td class="v">/FIFTH</td></tr>
+        <tr><td class="e">$_SERVER['argv']</td><td class="v">SIXTH=1</td></tr>
+        <tr><td class="e">URL</td><td class="v">https://user:SEVENTH@example.test</td></tr>
+        <tr><td class="e">$_SERVER['REQUEST_METHOD']</td><td class="v">GET</td></tr>
+        <tr><td class="e">CURL_CA_BUNDLE</td><td class="v">/etc/ssl/certs.pem</td></tr>
+        <tr><td class="e">URLENCODE_MODE</td><td class="v">strict</td></tr>
+        </table>
+        HTML;
+
+        $html = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        )->modulesHtml;
+
+        $values = [
+            'FIRST',
+            'SECOND',
+            'THIRD',
+            'FOURTH',
+            'FIFTH',
+            'SIXTH',
+            'SEVENTH',
+        ];
+
+        foreach ($values as $value) {
+            self::assertStringNotContainsString(
+                $value,
+                $html,
+                "URL-bearing value '{$value}' must be hidden.",
+            );
+        }
+
+        self::assertSame(
+            7,
+            substr_count($html, 'aria-label="Sensitive value hidden"'),
+            'Every URL-bearing row must carry the hidden-value placeholder.',
+        );
+
+        foreach (['GET', '/etc/ssl/certs.pem', 'strict'] as $value) {
+            self::assertStringContainsString(
+                $value,
+                $html,
+                "Ordinary value '{$value}' must stay visible.",
+            );
+        }
+    }
+
     public function testFromOutputIgnoresColspanSubheadingsWhenSummarizingAModule(): void
     {
         // `php_info_print_table_colspan_header()` emits a single-cell row inside an otherwise two-column facts table.
@@ -641,7 +782,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         $module = $view->compactModules[0] ?? null;
 
@@ -650,7 +797,10 @@ final class PhpInfoDataNormalizerTest extends TestCase
             'A subheading must not stop the module from being summarized.',
         );
         self::assertSame(
-            ['FTP support', 'FTPS support'],
+            [
+                'FTP support',
+                'FTPS support',
+            ],
             array_map(static fn(PhpInfoTile $tile): string => $tile->label, $module->tiles),
             'Only the two-cell rows may become tiles.',
         );
@@ -740,7 +890,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             [],
@@ -764,7 +920,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
     {
         $body = '<h2>example</h2><table><tr><td class="e">Statistics</td><td class="v"></td></tr></table>';
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             [],
@@ -792,7 +954,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', '', '', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            '',
+            '',
+            '',
+        );
 
         self::assertSame(
             ['PHP version', 'Build'],
@@ -825,10 +993,19 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
-            ['Overview', 'example'],
+            [
+                'Overview',
+                'example',
+            ],
             array_map(static fn(PhpInfoTocEntry $entry): string => $entry->title, $view->tocEntries),
             'The overview heading must not create a duplicate module navigation entry.',
         );
@@ -863,7 +1040,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             <<<HTML
@@ -882,7 +1065,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
     {
         $body = '<h2>example</h2><table><tr><td>License text</td></tr></table>';
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             <<<HTML
@@ -900,7 +1089,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         putenv('HOME');
         putenv('USERPROFILE');
 
-        MockerState::addCondition('PHPForge\Debug\PhpInfo', 'function_exists', [], false, true);
+        MockerState::addCondition(
+            'PHPForge\Debug\PhpInfo',
+            'function_exists',
+            [],
+            false,
+            true,
+        );
 
         $view = PhpInfoDataNormalizer::fromOutput(
             '<table><tr><td>Configure Command</td><td>/etc/php/configure</td></tr></table>',
@@ -932,7 +1127,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            ''
+        );
 
         self::assertSame(
             <<<HTML
@@ -967,7 +1168,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             <<<HTML
@@ -1005,10 +1212,19 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
-            ['Overview', 'Core'],
+            [
+                'Overview',
+                'Core',
+            ],
             array_map(static fn(PhpInfoTocEntry $entry): string => $entry->title, $view->tocEntries),
             'A title-only phpinfo table must not create an empty navigation destination.',
         );
@@ -1030,7 +1246,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
     {
         $body = '<h2>Empty example</h2><table><tr><td>   </td></tr></table>';
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             '',
@@ -1051,7 +1273,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         <table><tr data-source="fixture"><td class="e">DB_PASSWORD</td><td class="v">secret</td></tr></table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertMatchesRegularExpression(
             '~<tr data-source="fixture" class="yii-debug-phpinfo-fact"><th scope="row" class="e">DB_PASSWORD</th><td\s+class="v"><span class="yii-debug-phpinfo-redacted"~',
@@ -1184,7 +1412,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             <<<HTML
@@ -1216,7 +1450,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             <<<'HTML'
@@ -1238,7 +1478,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             <<<HTML
@@ -1273,7 +1519,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
             false,
         );
 
-        PhpInfoDataNormalizer::fromOutput('', 'x', 'cli', 'Linux', '');
+        PhpInfoDataNormalizer::fromOutput(
+            '',
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             [],
@@ -1302,7 +1554,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
             true,
         );
 
-        PhpInfoDataNormalizer::fromOutput('', 'x', 'cli', 'Linux', '');
+        PhpInfoDataNormalizer::fromOutput(
+            '',
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             [],
@@ -1350,7 +1608,14 @@ final class PhpInfoDataNormalizerTest extends TestCase
         <h2>PHP License</h2><table><tr><td>License text</td></tr></table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
+
         $titles = [];
 
         foreach ($view->tocEntries as $entry) {
@@ -1415,7 +1680,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         <td>'./configure' '--prefix=/home/dev/.local/php' '--with-config=/opt/home/dev/etc'</td></tr></table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertStringContainsString(
             "'--prefix=~/.local/php'",
@@ -1479,7 +1750,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             ['calendar', 'fileinfo'],
@@ -1535,7 +1812,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
     {
         $body = '<h2>PHP Credits</h2><table><tr class="h"><th>Unknown</th><th>Other</th></tr></table>';
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             <<<HTML
@@ -1559,7 +1842,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', ' cli ', ' Linux ', ' 128M ');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            ' cli ',
+            ' Linux ',
+            ' 128M ',
+        );
 
         $tiles = [];
 
@@ -1570,27 +1859,42 @@ final class PhpInfoDataNormalizerTest extends TestCase
         }
 
         self::assertSame(
-            ['cli', PhpInfoTile::KIND_TEXT],
+            [
+                'cli',
+                PhpInfoTile::KIND_TEXT,
+            ],
             $tiles['SAPI'] ?? null,
             'Runtime values must be trimmed.',
         );
         self::assertSame(
-            ['128M', PhpInfoTile::KIND_TEXT],
+            [
+                '128M',
+                PhpInfoTile::KIND_TEXT,
+            ],
             $tiles['Memory limit'] ?? null,
             'Memory limit must be trimmed before classification.',
         );
         self::assertSame(
-            ['single,', PhpInfoTile::KIND_TEXT],
+            [
+                'single,',
+                PhpInfoTile::KIND_TEXT,
+            ],
             $tiles['Registered PHP Streams'] ?? null,
             'A comma that yields only one non-empty token must remain text.',
         );
         self::assertSame(
-            ["{$boundaryToken},short", PhpInfoTile::KIND_TOKEN_LIST],
+            [
+                "{$boundaryToken},short",
+                PhpInfoTile::KIND_TOKEN_LIST,
+            ],
             $tiles['Registered Stream Socket Transports'] ?? null,
             'A token of exactly 32 characters must remain a token list.',
         );
         self::assertSame(
-            ["{$unicodeToken},short", PhpInfoTile::KIND_TOKEN_LIST],
+            [
+                "{$unicodeToken},short",
+                PhpInfoTile::KIND_TOKEN_LIST,
+            ],
             $tiles['Registered Stream Filters'] ?? null,
             'Token length must be measured in Unicode characters rather than bytes.',
         );
@@ -1683,7 +1987,13 @@ final class PhpInfoDataNormalizerTest extends TestCase
         </table>
         HTML;
 
-        $view = PhpInfoDataNormalizer::fromOutput($body, 'x', 'cli', 'Linux', '');
+        $view = PhpInfoDataNormalizer::fromOutput(
+            $body,
+            'x',
+            'cli',
+            'Linux',
+            '',
+        );
 
         self::assertSame(
             <<<HTML

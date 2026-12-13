@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.1.5 Under development
+
+- fix: redact secrets before binary encoding and in bodies, URLs and PHP Info; harden snapshot writes and cleanup; read console exit `0` as success.
+
 ## 0.1.4 December 11, 2026
 
 - chore(deps): update `ui-awesome` packages to releases using `ui-awesome/svg-sanitizer`, removing `enshrined/svg-sanitize` for PHP `8.6`.

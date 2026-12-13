@@ -47,12 +47,11 @@ If you develop an adapter:
 composer require php-forge/debug-core:^0.1
 ```
 
-PHP 8.3 or later and the `ctype`, `intl`, and `mbstring` extensions are required.
+PHP 8.3 or later and the `ctype`, `intl`, `mbstring`, and `tokenizer` extensions are required.
 
 ## Adapter boundary
 
-The core owns snapshot capture, persistence, comparison, and the shared UI. A framework adapter remains responsible
-for:
+The core owns snapshot capture, persistence, comparison, and the shared UI. A framework adapter remains responsible for:
 
 - collecting framework data through `PHPForge\Debug\CollectorInterface`, the single collector contract shared with
   provider-owned collectors, and returning the persisted payload from `capture()`;
@@ -72,9 +71,9 @@ The frontend source lives in `resources/src` and Vite builds it into `resources/
 - `resources/src/toolbar/index.js` — the `<yii-debug-toolbar>` custom element. `element.js` owns the view state, the
   shadow skeleton, and the render cycle; it composes one controller per responsibility (`loader.js`,
   `theme-controller.js`, `drawer.js`) and renders through the stateless builders in `render.js`.
-- `resources/src/core/debug.js` — the debugger page bootstrap. It resolves the theme, initializes the page
-  controllers (`theme.js`, `disclosure.js`, `live-filter.js`, `grid-navigation.js`, `tabs.js`, `deep-links.js`,
-  `clipboard.js`, `features.js`), and owns the keyboard precedence between the layers.
+- `resources/src/core/debug.js` — the debugger page bootstrap. It resolves the theme, initializes the page controllers
+  (`theme.js`, `disclosure.js`, `live-filter.js`, `grid-navigation.js`, `tabs.js`, `deep-links.js`, `clipboard.js`,
+  `features.js`), and owns the keyboard precedence between the layers.
 
 Rebuild and verify with:
 
@@ -108,8 +107,8 @@ of a page by appending `index.md` to its URL. The
 installation, client setup and verification.
 
 - 🤖 [`php-forge-debug-core` skill](https://github.com/php-forge/debug-core/blob/main/docs/agents.md): building a
-  debugger adapter on the core, with snapshot storage and read diagnostics, log context redaction, the routing
-  contract and the toolbar frontend sources.
+  debugger adapter on the core, with snapshot storage and read diagnostics, log context redaction, the routing contract
+  and the toolbar frontend sources.
 
 See the [repository guides](#documentation), the [skill source](skills/php-forge-debug-core/SKILL.md), the source PHPDoc
 and the [changelog](CHANGELOG.md).
@@ -131,6 +130,11 @@ and the [changelog](CHANGELOG.md).
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/php-forge/debug-core/badge?style=for-the-badge)](https://scorecard.dev/viewer/?uri=github.com/php-forge/debug-core)
 [![Zizmor](https://img.shields.io/github/actions/workflow/status/php-forge/debug-core/security.yml?style=for-the-badge&label=Zizmor&logo=github)](https://github.com/php-forge/debug-core/actions/workflows/security.yml)
+
+## Benchmarks
+
+[![Tally](https://img.shields.io/github/actions/workflow/status/php-forge/debug-core/benchmark.yml?style=for-the-badge&label=Tally&logo=github)](https://github.com/php-forge/debug-core/actions/workflows/benchmark.yml)
+[![PHPBench](https://img.shields.io/github/actions/workflow/status/php-forge/debug-core/benchmark.yml?style=for-the-badge&label=PHPBench&logo=github)](https://github.com/php-forge/debug-core/actions/workflows/benchmark.yml)
 
 ## Built with AI
 

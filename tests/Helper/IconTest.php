@@ -16,6 +16,44 @@ use ReflectionClass;
 #[Group('icon')]
 final class IconTest extends TestCase
 {
+    public function testRenderOnlyCachesBundledIcons(): void
+    {
+        Icon::render('../svg/yii');
+        Icon::render('this-icon-file-does-not-exist');
+        Icon::render('clock');
+
+        $cache = (new ReflectionClass(Icon::class))->getStaticPropertyValue('cache');
+
+        self::assertIsArray(
+            $cache,
+            'The icon cache must be an array.',
+        );
+        self::assertSame(
+            ['clock'],
+            array_keys($cache),
+            'Invalid and missing names must not grow the cache.',
+        );
+    }
+
+    public function testRenderResolvesEveryClassBasedPaintOfTheBundledLogo(): void
+    {
+        $markup = Icon::render('yii');
+
+        foreach (['#40B3D8', '#83C933', '#F18A2A', '#7FB93C'] as $paint) {
+            self::assertStringContainsString(
+                "fill=\"{$paint}\"",
+                $markup,
+                "Logo paint '{$paint}' must be resolved into a fill attribute.",
+            );
+        }
+
+        self::assertStringNotContainsString(
+            '<style',
+            $markup,
+            'The sanitized logo must not carry a style block.',
+        );
+    }
+
     public function testRenderReturnsCachedMarkupWithoutReadingFile(): void
     {
         self::setCache(['cached-only' => '<svg id="cached"></svg>']);

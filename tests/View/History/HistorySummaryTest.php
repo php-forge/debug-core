@@ -17,6 +17,22 @@ use PHPUnit\Framework\TestCase;
 #[Group('history')]
 final class HistorySummaryTest extends TestCase
 {
+    public function testConstructorDefaultsToNoConsoleRuns(): void
+    {
+        $summary = new HistorySummary(totalRequests: 1, statusBuckets: []);
+
+        self::assertSame(
+            0,
+            $summary->consoleSucceeded,
+            'Successful console runs must default to zero.',
+        );
+        self::assertSame(
+            0,
+            $summary->consoleFailed,
+            'Failed console runs must default to zero.',
+        );
+    }
+
     public function testFromManifestBucketsByStatusRange(): void
     {
         $summary = HistorySummary::fromManifest(
@@ -44,6 +60,48 @@ final class HistorySummaryTest extends TestCase
             ],
             $counts,
             'Bucket counts must reflect the manifest distribution.',
+        );
+    }
+
+    public function testFromManifestCountsConsoleRunsOutsideHttpBuckets(): void
+    {
+        $summary = HistorySummary::fromManifest(
+            [
+                $this->summary(200),
+                $this->summary(404),
+                $this->console(0),
+                $this->console(0),
+                $this->console(0),
+                $this->console(1),
+                $this->console(200),
+            ],
+        );
+
+        $counts = [];
+
+        foreach ($summary->statusBuckets as $bucket) {
+            $counts[$bucket->label] = $bucket->count;
+        }
+
+        self::assertSame(
+            7,
+            $summary->totalRequests,
+            'The total must count HTTP requests and console runs.',
+        );
+        self::assertSame(
+            ['2xx' => 1, '4xx' => 1],
+            $counts,
+            'Console exit codes must never enter an HTTP bucket.',
+        );
+        self::assertSame(
+            3,
+            $summary->consoleSucceeded,
+            "Console runs exiting with '0' must count as successes.",
+        );
+        self::assertSame(
+            2,
+            $summary->consoleFailed,
+            'Console runs exiting with any other code must count as failures.',
         );
     }
 
@@ -191,6 +249,13 @@ final class HistorySummaryTest extends TestCase
             $first->count,
             "Status '100' must not contribute to any bucket.",
         );
+    }
+
+    private function console(int $exitCode): RequestSummary
+    {
+        return RequestSummary::create('console-' . $exitCode)
+            ->withRequest('php yii migrate', 'CONSOLE', 'developer', 1_700_000_000.0)
+            ->withResponse($exitCode);
     }
 
     private function summary(int $statusCode): RequestSummary

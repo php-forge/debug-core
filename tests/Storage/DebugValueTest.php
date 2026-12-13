@@ -57,6 +57,43 @@ final class DebugValueTest extends TestCase
         );
     }
 
+    public function testCaptureKeepsKeysThatCollideWithAConvertedBinaryKey(): void
+    {
+        $label = '(binary: base64 /w==)';
+
+        $array = DebugValue::capture(["\xFF" => 'first', $label => 'second', "{$label} #2" => 'third']);
+
+        self::assertSame(
+            [
+                $label => 'first',
+                "{$label} #2" => 'second',
+                "{$label} #2 #2" => 'third',
+            ],
+            $array->toDisplayEntries(),
+            'The first value must keep its key and every later collision must take a free suffix.',
+        );
+        self::assertSame(
+            $array->toDisplayEntries(),
+            DebugValue::fromArray(json_decode(json_encode($array, JSON_THROW_ON_ERROR), true))->toDisplayEntries(),
+            'Disambiguated keys must survive a JSON round trip in order.',
+        );
+
+        $object = new stdClass();
+
+        $object->{$label} = 'first';
+        $object->{"\xFF"} = 'second';
+
+        self::assertSame(
+            [
+                '__class' => stdClass::class,
+                $label => 'first',
+                "{$label} #2" => 'second',
+            ],
+            DebugValue::capture($object)->toDisplayValue(),
+            'Colliding object properties must both be displayed.',
+        );
+    }
+
     public function testCaptureLabelsAClosedResourceAsUnsupported(): void
     {
         $handle = fopen('php://memory', 'r');

@@ -28,7 +28,7 @@ final readonly class SidebarSnapshot
          */
         public string $ariaLabel,
         /**
-         * HTTP method ('GET', 'POST', ...). Empty when not captured.
+         * HTTP method ('GET', 'POST', ...) or 'CONSOLE' for console runs. Empty when not captured.
          */
         public string $method,
         /**
@@ -40,11 +40,11 @@ final readonly class SidebarSnapshot
          */
         public string $fullUrl,
         /**
-         * Response status code; '0' when not captured.
+         * Response status code, or the exit code of a console run; '0' when an HTTP status was not captured.
          */
         public int $statusCode,
         /**
-         * Status-pill CSS modifier ('2xx' / '3xx' / '4xx' / '5xx' / 'none') derived from `$statusCode`.
+         * Status-pill CSS modifier ('2xx' / '3xx' / '4xx' / '5xx' / 'none') derived from `$method` and `$statusCode`.
          */
         public string $statusVariant,
         /**
@@ -86,7 +86,7 @@ final readonly class SidebarSnapshot
             path: Text::urlToPath($summary->url),
             fullUrl: $summary->url,
             statusCode: $summary->statusCode,
-            statusVariant: Vocabulary::statusClass($summary->statusCode),
+            statusVariant: Vocabulary::outcomeClass($summary->method, $summary->statusCode),
             time: $unix > 0 ? date('H:i:s', $unix) : '',
             isAjax: $summary->ajax,
             navigation: $navigation,
