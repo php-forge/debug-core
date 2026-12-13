@@ -161,13 +161,15 @@ final class HistoryCellRenderer
     }
 
     /**
-     * Renders the status-code badge cell; an uncaptured (`0`) code renders the muted dash pill, never a `200`.
+     * Renders the status-code badge cell; an uncaptured (`0`) HTTP code renders the muted dash pill, never a `200`.
+     *
+     * A console run shows its exit code instead, with the success badge for `0` and the failure badge otherwise.
      */
     public static function renderStatusCell(HistoryRow $row): string
     {
         return Span::tag()
-            ->class(Css::BADGE . ' ' . Css::status(Vocabulary::statusClass($row->statusCode)))
-            ->content($row->statusCode > 0 ? (string) $row->statusCode : '–')
+            ->class(Css::BADGE . ' ' . Css::status(Vocabulary::outcomeClass($row->method, $row->statusCode)))
+            ->content(Vocabulary::outcomeLabel($row->method, $row->statusCode))
             ->render();
     }
 

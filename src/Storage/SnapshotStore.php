@@ -23,13 +23,23 @@ use function json_encode;
 use function mkdir;
 use function pathinfo;
 use function preg_match;
+use function str_starts_with;
+use function strlen;
 use function usort;
 
 /**
  * Provides JSON filesystem storage, manifest locking, atomic writes, and snapshot garbage collection.
+ *
+ * Give the store a directory of its own. Routine cleanup after a write removes only snapshot files written by the store
+ * and temporary files abandoned by an interrupted write; any other `*.json` file is left in place, while
+ * {@see clear()} removes every `*.json` file.
  */
 final class SnapshotStore
 {
+    /**
+     * Leading bytes of every snapshot envelope the store writes, used to recognize its own files during cleanup.
+     */
+    private const string ENVELOPE_PREFIX = '{"version":';
     /**
      * Names the manifest index file.
      */
@@ -379,7 +389,8 @@ final class SnapshotStore
             );
         }
 
-        if (file_put_contents($temporary, $contents) === false) {
+        // A short write is a failure too: a partial temporary file must never replace the target.
+        if (file_put_contents($temporary, $contents) !== strlen($contents)) {
             @unlink($temporary);
 
             throw new StorageException(
@@ -514,6 +525,24 @@ final class SnapshotStore
     }
 
     /**
+     * Returns whether a file is a snapshot this store wrote: its name carries a valid tag and its content starts with
+     * the snapshot envelope.
+     *
+     * @param string $file Candidate file path.
+     * @param string $tag Tag derived from the file name.
+     *
+     * @return bool `true` for a snapshot file of this store; `false` for any other file.
+     */
+    private static function isSnapshotFile(string $file, string $tag): bool
+    {
+        return self::isValidTag($tag)
+            && str_starts_with(
+                (string) @file_get_contents($file, length: strlen(self::ENVELOPE_PREFIX)),
+                self::ENVELOPE_PREFIX,
+            );
+    }
+
+    /**
      * Determines whether a tag can form a safe snapshot filename.
      *
      * @param string $tag Snapshot tag to validate.
@@ -557,7 +586,10 @@ final class SnapshotStore
     }
 
     /**
-     * Reads the manifest or returns `null` when persisted JSON is invalid.
+     * Reads the manifest or returns `null` when it is missing or its persisted JSON is invalid.
+     *
+     * A missing index is rebuilt like a corrupt one, so snapshots written before the index was lost stay in the
+     * history instead of being collected as orphans; a fresh directory rebuilds to an empty manifest.
      *
      * @return array{Manifest|null, string|null} Hydrated manifest and its raw rollback payload.
      */
@@ -566,7 +598,10 @@ final class SnapshotStore
         $file = $this->indexFile();
 
         if (!is_file($file)) {
-            return [new Manifest([]), null];
+            return [
+                null,
+                null,
+            ];
         }
 
         $raw = @file_get_contents($file);
@@ -578,13 +613,19 @@ final class SnapshotStore
         }
 
         if ($raw === '') {
-            return [null, $raw];
+            return [
+                null,
+                $raw,
+            ];
         }
 
         try {
             return [Manifest::fromArray(self::decode($raw)), $raw];
         } catch (Throwable) {
-            return [null, $raw];
+            return [
+                null,
+                $raw,
+            ];
         }
     }
 
@@ -735,7 +776,12 @@ final class SnapshotStore
     }
 
     /**
-     * Removes snapshot files whose tags no longer appear in the manifest.
+     * Removes the snapshot files whose tags no longer appear in the manifest and the temporary files abandoned by an
+     * interrupted write.
+     *
+     * Runs under the exclusive lock after a commit, so no temporary file of a live write and no pending journal can
+     * exist; a committed journal left behind is removed with them. The manifest file never carries a valid tag, and
+     * files the store did not write are left in place.
      *
      * @param array<string, RequestSummary> $entries Retained manifest entries.
      */
@@ -744,15 +790,17 @@ final class SnapshotStore
         $files = glob("{$this->path}/*.json");
 
         foreach ($files === false ? [] : $files as $file) {
-            if ($file === $this->indexFile()) {
-                continue;
-            }
-
             $tag = pathinfo($file, PATHINFO_FILENAME);
 
-            if (!array_key_exists($tag, $entries)) {
+            if (!array_key_exists($tag, $entries) && self::isSnapshotFile($file, $tag)) {
                 @unlink($file);
             }
+        }
+
+        $temporaries = glob("{$this->path}/.debug-*");
+
+        foreach ($temporaries === false ? [] : $temporaries as $temporary) {
+            @unlink($temporary);
         }
     }
 

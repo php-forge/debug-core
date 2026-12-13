@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Debug\Storage;
 
 use JsonSerializable;
+use PHPForge\Debug\Capture\CapturePolicy;
 use Throwable;
 
 /**
@@ -58,12 +59,17 @@ final readonly class PanelFailure implements JsonSerializable
      *
      * @param 'capture'|'hydrate' $stage Lifecycle stage the panel failed in.
      * @param Throwable $throwable Panel exception to capture.
+     * @param CapturePolicy|null $capturePolicy Host policy redacting the exception chain, or `null` for the default
+     * policy.
      *
      * @return self Captured panel failure.
      */
-    public static function fromThrowable(string $stage, Throwable $throwable): self
-    {
-        return new self($stage, ExceptionSnapshot::fromThrowable($throwable));
+    public static function fromThrowable(
+        string $stage,
+        Throwable $throwable,
+        CapturePolicy|null $capturePolicy = null,
+    ): self {
+        return new self($stage, ExceptionSnapshot::fromThrowable($throwable, $capturePolicy));
     }
 
     /**

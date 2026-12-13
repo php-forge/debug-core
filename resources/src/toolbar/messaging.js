@@ -63,14 +63,17 @@ function detachXhrTracker(xhr) {
 /**
  * Records a request the toolbar tracks and keeps the stack bounded.
  *
- * Trimming from the front keeps the most recent `requestStackLimit` entries
- * while the array binding itself stays shared with every other module.
+ * The entry keeps only the path of the request: its query string and fragment
+ * may carry credentials and are left out of the toolbar's in-page state. The
+ * network request itself and the capture link stay untouched. Trimming from
+ * the front keeps the most recent `requestStackLimit` entries while the array
+ * binding itself stays shared with every other module.
  */
 function startRequest(url, method) {
   var item = {
     loading: true,
     error: false,
-    url: url,
+    url: String(url).split(/[?#]/)[0],
     method: method,
     start: new Date(),
   };
@@ -125,7 +128,7 @@ function shouldTrackRequest(requestUrl) {
   }
 
   var url = absoluteUrl(requestUrl);
-  if (url === null || url.host !== window.location.host) {
+  if (url === null || url.origin !== window.location.origin) {
     return false;
   }
 

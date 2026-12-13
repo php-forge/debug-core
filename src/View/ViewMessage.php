@@ -25,7 +25,11 @@ enum ViewMessage: string
     case CHANGED = 'Changed';
 
     /**
-     * Console request, as named in the method filter of the history grid.
+     * Display label for console requests in the method filter of the history grid.
+     *
+     * This is presentation text only: adapters store a console run under the method
+     * {@see \PHPForge\Debug\Helper\Vocabulary::CONSOLE_METHOD} (`CONSOLE`), so compare stored methods with that
+     * constant, never with this label.
      */
     case COMMAND = 'COMMAND';
 

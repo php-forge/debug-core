@@ -13,7 +13,11 @@ use function substr_replace;
 final class ToolbarInjector
 {
     /**
-     * Injects toolbar markup immediately before the final closing body tag.
+     * Injects toolbar markup immediately before the last closing body tag.
+     *
+     * The tag is found by a case-insensitive string search, not by parsing the HTML, so the last literal `</body>` wins
+     * even when it sits inside a comment, a script, or an attribute value. Adapters must only pass responses whose
+     * final `</body>` is the real closing tag.
      *
      * @param string $html Response HTML.
      * @param string $toolbar Rendered toolbar markup.

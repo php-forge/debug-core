@@ -47,6 +47,7 @@
 /.stylelintrc.json              export-ignore
 /.vscode                        export-ignore
 /artifacts                      export-ignore
+/benchmarks                     export-ignore
 /code_coverage                  export-ignore
 /codeception.yml                export-ignore
 /codecov.yml                    export-ignore
@@ -61,6 +62,7 @@
 /package-lock.json              export-ignore
 /package.json                   export-ignore
 /phpstan*.neon*                 export-ignore
+/phpbench.json                  export-ignore
 /phpunit.xml.dist               export-ignore
 /playwright.config.js           export-ignore
 /rector.php                     export-ignore
@@ -68,6 +70,7 @@
 /resources/tests                export-ignore
 /runtime                        export-ignore
 /stryker.config.mjs             export-ignore
+/tally.php                      export-ignore
 /tests                          export-ignore
 /tools                          export-ignore
 /vendor                         export-ignore

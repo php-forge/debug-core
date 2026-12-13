@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Debug\Tests\Panel\Event;
 
 use Closure;
+use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Instrumentation\InstrumentationGuard;
 use PHPForge\Debug\Panel\Event\{EventCapture, EventInspection, EventInspectorRenderer, EventRow, EventSequence, EventSnapshot};
 use PHPForge\Debug\Storage\HydrationException;
@@ -22,6 +23,74 @@ use function strlen;
 #[Group('event')]
 final class EventInspectionTest extends TestCase
 {
+    public function testCaptureAppliesTheGivenPolicyToSelectedContext(): void
+    {
+        $policy = (new CapturePolicy())->withAdditionalSensitiveKeys(['member']);
+
+        self::assertSame(
+            [
+                'member' => '[redacted]',
+                'note' => 'member=[redacted]',
+                'password' => '[redacted]',
+            ],
+            EventCapture::context(['member' => 'CANARY', 'note' => 'member=CANARY', 'password' => 'x'], $policy),
+            'The host policy must decide key and text redaction.',
+        );
+        self::assertSame(
+            ['member' => 'CANARY'],
+            EventCapture::context(['member' => 'CANARY']),
+            'Without a policy the default rules must apply.',
+        );
+    }
+
+    public function testCaptureCutsKeysAndValuesAtCharacterBoundaries(): void
+    {
+        $key = 'k' . str_repeat('a', 123) . 'é' . str_repeat('b', 10);
+        $cut = 'k' . str_repeat('a', 123) . 'ébb';
+
+        $fields = EventCapture::context(
+            [
+                str_repeat('x', 127) . 'é' => 'key',
+                $key . '1' => 'first',
+                $key . '2' => 'second',
+                'exact' => str_repeat('v', 2048),
+                'long' => str_repeat('v', 2049),
+                'wide' => str_repeat('v', 2035) . 'é' . str_repeat('v', 20),
+            ],
+        );
+
+        self::assertSame(
+            [
+                str_repeat('x', 127) => 'key',
+                $cut => 'first',
+                'k' . str_repeat('a', 123) . ' #2' => 'second',
+                'exact' => str_repeat('v', 2048),
+                'long' => str_repeat('v', 2036) . ' [truncated]',
+                'wide' => str_repeat('v', 2035) . ' [truncated]',
+            ],
+            $fields,
+            'Keys and values must be cut at their byte limits without splitting a character.',
+        );
+    }
+
+    public function testCaptureKeepsContextKeysThatCollideAfterTheByteCut(): void
+    {
+        $prefix = str_repeat('a', 128);
+
+        $fields = EventCapture::context([$prefix . '1' => 'one', $prefix . '2' => 'two', $prefix . '3' => 'three']);
+
+        self::assertSame(
+            [$prefix, str_repeat('a', 125) . ' #2', str_repeat('a', 125) . ' #3'],
+            array_keys($fields),
+            'Colliding keys must keep the first value and suffix later ones within 128 bytes.',
+        );
+        self::assertSame(
+            ['one', 'two', 'three'],
+            array_values($fields),
+            'Every colliding value must be retained in order.',
+        );
+    }
+
     public function testCaptureRedactsAndBoundsSelectedContext(): void
     {
         $fields = EventCapture::context(

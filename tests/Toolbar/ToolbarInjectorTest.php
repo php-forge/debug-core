@@ -46,6 +46,15 @@ final class ToolbarInjectorTest extends TestCase
         );
     }
 
+    public function testInjectPlacesMarkupBeforeTheLastLiteralClosingTagEvenInsideAComment(): void
+    {
+        self::assertSame(
+            '<body>OK</body><!-- <toolbar></body> -->',
+            ToolbarInjector::inject('<body>OK</body><!-- </body> -->', '<toolbar>'),
+            'The last literal closing tag must win because the response is not parsed.',
+        );
+    }
+
     public function testInjectPreservesSurroundingMarkupWithoutReplacingIt(): void
     {
         self::assertSame(

@@ -299,6 +299,26 @@ final class LogContextTest extends TestCase
         );
     }
 
+    public function testNormalizeRedactsBinaryTextBeforeEncodingIt(): void
+    {
+        $normalized = LogContext::normalize(
+            [
+                'note' => "password=CANARY\xFF",
+                'bytes' => "\xFE token=INNER",
+            ],
+            new CapturePolicy(),
+        );
+
+        self::assertSame(
+            [
+                'note' => 'password=[redacted]',
+                'bytes' => '(binary: base64 ' . base64_encode("\xFE token=[redacted]") . ')',
+            ],
+            $normalized,
+            'Secrets in binary text must be masked before the text is encoded.',
+        );
+    }
+
     public function testNormalizeRedactsSensitiveKeysAtEveryDepthAndSecretsInText(): void
     {
         $normalized = LogContext::normalize(

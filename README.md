@@ -47,7 +47,7 @@ If you develop an adapter:
 composer require php-forge/debug-core:^0.1
 ```
 
-PHP 8.3 or later and the `ctype`, `intl`, and `mbstring` extensions are required.
+PHP 8.3 or later and the `ctype`, `intl`, `mbstring`, and `tokenizer` extensions are required.
 
 ## Adapter boundary
 
@@ -131,6 +131,11 @@ and the [changelog](CHANGELOG.md).
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/php-forge/debug-core/badge?style=for-the-badge)](https://scorecard.dev/viewer/?uri=github.com/php-forge/debug-core)
 [![Zizmor](https://img.shields.io/github/actions/workflow/status/php-forge/debug-core/security.yml?style=for-the-badge&label=Zizmor&logo=github)](https://github.com/php-forge/debug-core/actions/workflows/security.yml)
+
+## Benchmarks
+
+[![Tally](https://img.shields.io/github/actions/workflow/status/php-forge/debug-core/benchmark.yml?style=for-the-badge&label=Tally&logo=github)](https://github.com/php-forge/debug-core/actions/workflows/benchmark.yml)
+[![PHPBench](https://img.shields.io/github/actions/workflow/status/php-forge/debug-core/benchmark.yml?style=for-the-badge&label=PHPBench&logo=github)](https://github.com/php-forge/debug-core/actions/workflows/benchmark.yml)
 
 ## Built with AI
 

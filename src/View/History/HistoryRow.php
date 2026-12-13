@@ -22,7 +22,8 @@ final readonly class HistoryRow
          */
         public string $tag,
         /**
-         * HTTP method ('GET', 'POST', ...) or 'COMMAND' for console runs. Empty when not captured.
+         * HTTP method ('GET', 'POST', ...) or {@see \PHPForge\Debug\Helper\Vocabulary::CONSOLE_METHOD} ('CONSOLE')
+         * for console runs. Empty when not captured.
          */
         public string $method,
         /**
@@ -30,7 +31,7 @@ final readonly class HistoryRow
          */
         public string $url,
         /**
-         * Response status code; `0` when not captured.
+         * Response status code, or the exit code of a console run; `0` when an HTTP status was not captured.
          */
         public int $statusCode,
         /**

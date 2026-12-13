@@ -23,8 +23,6 @@ use function php_uname;
 use function preg_match;
 use function preg_match_all;
 use function preg_quote;
-use function preg_replace;
-use function preg_replace_callback;
 use function rtrim;
 use function sprintf;
 use function str_contains;
@@ -68,6 +66,11 @@ final class PhpInfoDataNormalizer
      */
     private const string LEADING_HEADER_ROW_PATTERN = '%^\s*<tr\b[^>]*class="[^"]*\bh\b[^"]*"[^>]*>.*?</tr>%si';
     /**
+     * Value cell written in place of a hidden variable value; `$1` and `$2` keep the attributes around its class.
+     */
+    private const string REDACTED_VALUE_CELL
+        = '<td $1class="v"$2><span class="yii-debug-phpinfo-redacted" aria-label="Sensitive value hidden">redacted</span></td>';
+    /**
      * phpinfo() exposes environment variables and superglobals verbatim. Keep credentials out of the rendered HTML
      * while leaving ordinary module directives (for example, session.cookie_path) untouched.
      */
@@ -109,6 +112,16 @@ final class PhpInfoDataNormalizer
      * Matches a `<tr>` and captures its attributes and its content.
      */
     private const string TABLE_ROW_PATTERN = '%<tr\b(?<attributes>[^>]*)>(?<body>.*?)</tr>%si';
+    /**
+     * Matches variables that carry a request URL or query string, such as `REQUEST_URI`, `QUERY_STRING`,
+     * `HTTP_REFERER`, `SCRIPT_URL`, or `argv`. Their values can hold credentials in query parameters, so they are
+     * hidden like credential variables.
+     */
+    private const string URL_VARIABLE_PATTERN = '/request_uri|query_string|refer{1,2}er|(?:^|[^a-z])ur[il](?:$|[^a-z])|\bargv\b/i';
+    /**
+     * Matches the value cell of a variable row (`class="v"`), capturing the attributes around its class.
+     */
+    private const string VALUE_CELL_PATTERN = '%<td\b([^>]*)class="[^"]*\bv\b[^"]*"([^>]*)>.*?</td>%si';
 
     /**
      * Captures the {@see phpinfo()} report of the current process and narrows it into the typed {@see PhpInfoView}.
@@ -117,7 +130,8 @@ final class PhpInfoDataNormalizer
      */
     public static function capture(): PhpInfoView
     {
-        // `ob_start`, `phpinfo`, `ob_get_clean`, and `ini_get` stay unimported so `MockerExtension` can swap them.
+        // `ob_start`, `phpinfo`, `ob_get_clean`, `ini_get`, `preg_replace`, and `preg_replace_callback` stay unimported
+        // so `MockerExtension` can swap them.
         ob_start();
         phpinfo();
 
@@ -646,13 +660,15 @@ final class PhpInfoDataNormalizer
     }
 
     /**
-     * Whether the variable name looks like a credential that must not reach the rendered HTML.
+     * Whether the variable name looks like a credential or a URL-bearing variable that must not reach the rendered
+     * HTML.
      *
      * @param string $key Variable name as reported by {@see phpinfo()}.
      */
     private static function isSensitiveVariableKey(string $key): bool
     {
-        return preg_match(self::SENSITIVE_VARIABLE_PATTERN, $key) === 1;
+        return preg_match(self::SENSITIVE_VARIABLE_PATTERN, $key) === 1
+            || preg_match(self::URL_VARIABLE_PATTERN, $key) === 1;
     }
 
     /**
@@ -906,13 +922,16 @@ final class PhpInfoDataNormalizer
     }
 
     /**
-     * Replaces the value of every credential-looking row with an accessible placeholder.
+     * Replaces the value of every credential-looking or URL-bearing row with an accessible placeholder.
      *
-     * @param string $tableBody Inner HTML of the table.
+     * Redaction fails closed: a row whose value cannot be replaced is dropped, and so is the whole module body when its
+     * rows cannot be parsed.
+     *
+     * @param string $moduleBody Module HTML holding the variable tables.
      */
-    private static function redactSensitiveRows(string $tableBody): string
+    private static function redactSensitiveRows(string $moduleBody): string
     {
-        $redacted = preg_replace_callback(
+        return preg_replace_callback(
             self::TABLE_ROW_PATTERN,
             static function (array $row): string {
                 $key = self::extractKeyCell($row['body']);
@@ -921,18 +940,12 @@ final class PhpInfoDataNormalizer
                     return $row[0];
                 }
 
-                $content = preg_replace(
-                    '%<td\b([^>]*)class="[^"]*\bv\b[^"]*"([^>]*)>.*?</td>%si',
-                    '<td $1class="v"$2><span class="yii-debug-phpinfo-redacted" aria-label="Sensitive value hidden">redacted</span></td>',
-                    $row['body'],
-                );
+                $content = preg_replace(self::VALUE_CELL_PATTERN, self::REDACTED_VALUE_CELL, $row['body']);
 
-                return '<tr' . $row['attributes'] . '>' . ($content ?? $row['body']) . '</tr>';
+                return $content === null ? '' : '<tr' . $row['attributes'] . '>' . $content . '</tr>';
             },
-            $tableBody,
-        );
-
-        return $redacted ?? $tableBody;
+            $moduleBody,
+        ) ?? '';
     }
 
     /**
@@ -1185,10 +1198,12 @@ final class PhpInfoDataNormalizer
                 $body,
             );
             $body = $rowHeaders ?? $body;
-            $body = self::wrapModuleTables(
-                $body,
-                in_array(strtolower($title), ['environment', 'php variables'], true),
-            );
+
+            if (in_array(strtolower($title), ['environment', 'php variables'], true)) {
+                $body = self::redactSensitiveRows($body);
+            }
+
+            $body = self::wrapModuleTables($body);
 
             $tocEntries[] = new PhpInfoTocEntry(title: $title, slug: $slug);
             $encodedSlug = Encode::value($slug);
@@ -1212,21 +1227,14 @@ final class PhpInfoDataNormalizer
      * Wraps every `<table>` of a module in the panel's table chrome, splitting variable tables into superglobal
      * groups when their shape allows it.
      *
-     * @param string $modulesSrc Module HTML to rewrite.
-     * @param bool $redactSensitiveVariables Whether credential-looking values are replaced before rendering.
+     * @param string $modulesSrc Module HTML to rewrite, already redacted when it holds variables.
      */
-    private static function wrapModuleTables(string $modulesSrc, bool $redactSensitiveVariables): string
+    private static function wrapModuleTables(string $modulesSrc): string
     {
         $wrapped = preg_replace_callback(
             self::TABLE_PATTERN,
-            static function (array $table) use ($redactSensitiveVariables): string {
-                $tableBody = $redactSensitiveVariables
-                    ? self::redactSensitiveRows($table['body'])
-                    : $table['body'];
-
-                return self::normalizeVariableTables($tableBody)
-                    ?? self::normalizeModuleTable($tableBody, '', false, null);
-            },
+            static fn(array $table): string => self::normalizeVariableTables($table['body'])
+                ?? self::normalizeModuleTable($table['body'], '', false, null),
             $modulesSrc,
         );
 

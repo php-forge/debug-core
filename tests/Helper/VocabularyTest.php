@@ -37,6 +37,104 @@ final class VocabularyTest extends TestCase
             );
         }
     }
+    public function testOutcomeClassReadsConsoleExitCodesAndHttpStatusCodes(): void
+    {
+        $mappings = [
+            [
+                Vocabulary::CONSOLE_METHOD,
+                0,
+                '2xx',
+            ],
+            [
+                Vocabulary::CONSOLE_METHOD,
+                1,
+                '5xx',
+            ],
+            [
+                Vocabulary::CONSOLE_METHOD,
+                200,
+                '5xx',
+            ],
+            [
+                Vocabulary::CONSOLE_METHOD,
+                255,
+                '5xx',
+            ],
+            [
+                'console',
+                0,
+                'none',
+            ],
+            [
+                'GET',
+                0,
+                'none',
+            ],
+            [
+                'GET',
+                200,
+                '2xx',
+            ],
+            [
+                'POST',
+                404,
+                '4xx',
+            ],
+        ];
+
+        foreach ($mappings as [$method, $code, $expected]) {
+            self::assertSame(
+                $expected,
+                Vocabulary::outcomeClass($method, $code),
+                "Method '{$method}' with code '{$code}' must map to '{$expected}'.",
+            );
+        }
+    }
+
+    public function testOutcomeLabelShowsConsoleExitCodesAndHidesUncapturedHttpStatus(): void
+    {
+        $mappings = [
+            [
+                Vocabulary::CONSOLE_METHOD,
+                0,
+                '0',
+            ],
+            [
+                Vocabulary::CONSOLE_METHOD,
+                1,
+                '1',
+            ],
+            [
+                'console',
+                0,
+                '–',
+            ],
+            [
+                'GET',
+                0,
+                '–',
+            ],
+            [
+                'GET',
+                200,
+                '200',
+            ],
+            [
+                '',
+                1,
+                '1',
+            ],
+        ];
+
+        foreach ($mappings as [$method, $code, $expected]) {
+            self::assertSame(
+                $expected,
+                Vocabulary::outcomeLabel($method, $code),
+                "Method '{$method}' with code '{$code}' must read '{$expected}'.",
+            );
+        }
+    }
+
     public function testSqlVerbMapsStatementFamiliesToRestVerbs(): void
     {
         $mappings = [

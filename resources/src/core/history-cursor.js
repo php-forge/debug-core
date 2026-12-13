@@ -78,12 +78,25 @@ import { updateHistoryCapture } from "./history-capture.js";
     };
   }
 
-  function statusClass(status) {
+  /**
+   * A console run stores its exit code as the status: `0` reads as a success
+   * and any other code as a failure. Keep aligned with `Vocabulary::outcome*()`.
+   */
+  function isConsole(method) {
+    return method === "CONSOLE";
+  }
+
+  function statusClass(status, method) {
+    if (isConsole(method)) return status === 0 ? "2xx" : "5xx";
     if (status >= 500) return "5xx";
     if (status >= 400) return "4xx";
     if (status >= 300) return "3xx";
     if (status >= 200) return "2xx";
     return "none";
+  }
+
+  function statusLabel(status, method) {
+    return status || isConsole(method) ? String(status) : "–";
   }
 
   function verbClass(method) {
@@ -114,13 +127,17 @@ import { updateHistoryCapture } from "./history-capture.js";
         el.textContent = snap.url;
         if (snap.fullUrl) {
           el.setAttribute("title", snap.fullUrl);
+        } else {
+          el.removeAttribute("title");
         }
       } else if (field === "status") {
-        el.textContent = snap.status ? String(snap.status) : "–";
+        el.textContent = statusLabel(snap.status, snap.method);
         STATUS_CLASSES.forEach(function (v) {
           el.classList.remove("yii-debug-status-" + v);
         });
-        el.classList.add("yii-debug-status-" + statusClass(snap.status));
+        el.classList.add(
+          "yii-debug-status-" + statusClass(snap.status, snap.method),
+        );
       } else if (field === "time") {
         el.textContent = snap.time;
         el.hidden = snap.time === "";
@@ -169,7 +186,13 @@ import { updateHistoryCapture } from "./history-capture.js";
     }
     var target =
       window.scrollY + rect.top - viewportHeight / 2 + rect.height / 2;
-    window.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
+    var reducedMotion =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({
+      top: Math.max(0, target),
+      behavior: reducedMotion ? "auto" : "smooth",
+    });
   }
 
   function moveTo(index) {

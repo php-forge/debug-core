@@ -15,67 +15,22 @@ name: assets
 permissions:
   contents: read
 
-concurrency:
-  cancel-in-progress: true
-  group: assets-${{ github.workflow }}-${{ github.ref }}
-
 jobs:
-  build:
-    name: Verify Vite build reproduces dist.
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout.
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Install node.js.
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: Install dependencies.
-        run: npm ci
-
-      - name: Check formatting.
-        run: npm run format:check
-
-      - name: Lint JavaScript.
-        run: npm run lint:js
-
-      - name: Lint stylesheets.
-        run: npm run lint:css
-
-      - name: Test JavaScript.
-        run: npm run test:js
-
-      - name: Test JavaScript mutations.
-        run: npm run test:mutation
-
-      - name: Build assets.
-        run: npm run build
-
-      - name: Enforce asset size budgets.
-        run: npm run check:size
-
-      - name: Enforce strict token contrast.
-        run: npm run check:contrast:strict
-
-      - name: Validate browser suite discovery.
-        run: npm run test:e2e:list
-
-      - name: Install Playwright Chromium.
-        run: npx playwright install --with-deps chromium
-
-      - name: Test the large-data browser harness.
-        run: npm run test:perf
-
-      - name: Detect dist drift.
-        run: |
-          status="$(git status --porcelain --untracked-files=all --ignored=matching -- resources/assets/dist/)"
-          test -z "$status" || {
-            printf '%s\n' "$status"
-            exit 1
-          }
+  assets:
+    uses: yii2-framework/actions/.github/workflows/assets.yml@4bd25373aa13fc03cc8407d4c2d6c125e51c5e37 # v2.0.10
+    with:
+      commands: |
+        npm run format:check
+        npm run lint:js
+        npm run lint:css
+        npm run test:js
+        npm run test:mutation
+        npm run build
+        npm run check:size
+        npm run check:contrast:strict
+        npm run test:e2e:list
+        npx playwright install --with-deps chromium
+        npm run test:perf
+      concurrency-group: assets-${{ github.workflow }}-${{ github.ref }}
+      drift-include-ignored: true
+      drift-paths: resources/assets/dist/

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Comparison;
 
-use PHPForge\Debug\Helper\Format;
+use PHPForge\Debug\Helper\{Format, Vocabulary};
 use PHPForge\Debug\Storage\RequestSummary;
 use PHPForge\Debug\View\ViewMessage;
 
@@ -47,8 +47,8 @@ final readonly class SummaryMetricComparison
         return [
             self::textMetric(
                 ViewMessage::STATUS->value,
-                self::status($baseline->statusCode),
-                self::status($target->statusCode),
+                self::status($baseline),
+                self::status($target),
             ),
             self::textMetric(
                 ViewMessage::METHOD->value,
@@ -230,15 +230,18 @@ final readonly class SummaryMetricComparison
     }
 
     /**
-     * Formats an HTTP status code, reporting an uncaptured status as text.
+     * Formats the outcome of a capture, reporting an uncaptured HTTP status as text.
      *
-     * @param int $statusCode Captured status code, or `0` when not captured.
+     * @param RequestSummary $summary Captured request metadata.
      *
-     * @return string Status code, or `Not captured` when the code is `0`.
+     * @return string Exit code of a console run, `0` included; otherwise the status code, or `Not captured` when the
+     * code is `0`.
      */
-    private static function status(int $statusCode): string
+    private static function status(RequestSummary $summary): string
     {
-        return $statusCode === 0 ? 'Not captured' : (string) $statusCode;
+        return $summary->statusCode === 0 && $summary->method !== Vocabulary::CONSOLE_METHOD
+            ? 'Not captured'
+            : (string) $summary->statusCode;
     }
 
     /**
@@ -270,6 +273,8 @@ final readonly class SummaryMetricComparison
      */
     private static function yesNo(bool $value): string
     {
-        return $value ? 'Yes' : 'No';
+        return $value
+            ? 'Yes'
+            : 'No';
     }
 }

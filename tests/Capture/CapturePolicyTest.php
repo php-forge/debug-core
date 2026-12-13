@@ -20,7 +20,10 @@ final class CapturePolicyTest extends TestCase
     public function testConstructorAcceptsTheSmallestPositiveBodyLimit(): void
     {
         self::assertSame(
-            ['decoded' => null, 'raw' => 'a'],
+            [
+                'decoded' => null,
+                'raw' => 'a',
+            ],
             (new CapturePolicy(maxBodyBytes: 1))->redactBody('a', null),
             'A one-byte body limit must remain valid.',
         );
@@ -107,7 +110,10 @@ final class CapturePolicyTest extends TestCase
         $policy = new CapturePolicy(['private']);
 
         self::assertSame(
-            ['private' => SensitiveDataRedactor::PLACEHOLDER, 'password' => 'visible'],
+            [
+                'private' => SensitiveDataRedactor::PLACEHOLDER,
+                'password' => 'visible',
+            ],
             $policy->redact(['private' => 'secret', 'password' => 'visible']),
             'An explicit policy must replace the default key list.',
         );
@@ -123,6 +129,133 @@ final class CapturePolicyTest extends TestCase
             'privateXkey=visible; private.key=[redacted]',
             (new CapturePolicy(['private.key']))->redactText('privateXkey=visible; private.key=secret'),
             'Regular-expression characters in configured keys must be matched literally.',
+        );
+    }
+
+    public function testPolicyWithAnExplicitKeyListAndNoPatternsMatchesMixedCaseKeys(): void
+    {
+        self::assertSame(
+            [
+                'AUTHKEY' => SensitiveDataRedactor::PLACEHOLDER,
+                'safe' => 'keep',
+            ],
+            (new CapturePolicy(sensitiveKeyPatterns: []))->redact(['AUTHKEY' => 'sample', 'safe' => 'keep']),
+            "A mixed-case default key such as 'authKey' must match in any case without patterns.",
+        );
+    }
+
+    public function testPolicyWithAnExplicitKeyListReplacesTheDefaultsCaseInsensitively(): void
+    {
+        self::assertSame(
+            [
+                'MEMBER' => SensitiveDataRedactor::PLACEHOLDER,
+                'password' => 'visible',
+            ],
+            (new CapturePolicy(sensitiveKeys: ['member']))->redact(['MEMBER' => 'sample', 'password' => 'visible']),
+            'A custom key list must replace, not extend, the defaults and ignore key case.',
+        );
+    }
+
+    public function testRedactBodyCutsValidUtf8AtACharacterBoundaryAndBinaryAtTheByteLimit(): void
+    {
+        self::assertSame(
+            [
+                'decoded' => null,
+                'raw' => SensitiveDataRedactor::TRUNCATED,
+            ],
+            (new CapturePolicy(maxBodyBytes: 1))->redactBody('é', null),
+            'A character wider than the limit must be dropped whole.',
+        );
+        self::assertSame(
+            [
+                'decoded' => null,
+                'raw' => 'aé' . SensitiveDataRedactor::TRUNCATED,
+            ],
+            (new CapturePolicy(maxBodyBytes: 3))->redactBody('aéb', null),
+            'A character ending exactly at the limit must be kept.',
+        );
+        self::assertSame(
+            [
+                'decoded' => null,
+                'raw' => 'a' . SensitiveDataRedactor::TRUNCATED,
+            ],
+            (new CapturePolicy(maxBodyBytes: 2))->redactBody('aéb', null),
+            'A character crossing the limit must be dropped.',
+        );
+        self::assertSame(
+            [
+                'decoded' => null,
+                'raw' => "\xFF" . SensitiveDataRedactor::TRUNCATED,
+            ],
+            (new CapturePolicy(maxBodyBytes: 1))->redactBody("\xFF\xFE", null),
+            'A binary body must be cut at the exact byte limit.',
+        );
+    }
+
+    public function testRedactBodyKeepsDecodedStringLeavesWhenNoRuleSourceIsConfigured(): void
+    {
+        $policy = new CapturePolicy(sensitiveKeys: [], sensitiveKeyPrefixes: [], sensitiveKeyPatterns: []);
+
+        self::assertSame(
+            [
+                'decoded' => ['note' => 'password=visible'],
+                'raw' => '{"note":"password=visible"}',
+            ],
+            $policy->redactBody('{"note":"password=visible"}', ['note' => 'password=visible']),
+            'Disabled rules must leave both representations untouched.',
+        );
+    }
+
+    public function testRedactBodyRedactsDecodedStringLeavesInBothRepresentations(): void
+    {
+        $policy = new CapturePolicy();
+
+        self::assertSame(
+            [
+                'decoded' => [
+                    'note' => 'password=[redacted]',
+                    'nested' => [
+                        'line' => 'token: [redacted]',
+                        'count' => 2,
+                    ],
+                ],
+                'raw' => SensitiveDataRedactor::PLACEHOLDER,
+            ],
+            $policy->redactBody(
+                '{"note":"password=SAMPLE","nested":{"line":"token: NESTED","count":2}}',
+                [
+                    'note' => 'password=SAMPLE',
+                    'nested' => [
+                        'line' => 'token: NESTED',
+                        'count' => 2,
+                    ],
+                ],
+            ),
+            'A secret inside an ordinary field must be masked at any depth and suppress the raw body.',
+        );
+        self::assertSame(
+            [
+                'decoded' => ['note' => 'password=[redacted]'],
+                'raw' => SensitiveDataRedactor::PLACEHOLDER,
+            ],
+            $policy->redactBody('{"note":"password=SAMPLE"}', (object) ['note' => 'password=SAMPLE']),
+            'Decoded objects must receive the same string-leaf redaction.',
+        );
+        self::assertSame(
+            [
+                'decoded' => 'password=[redacted]',
+                'raw' => SensitiveDataRedactor::PLACEHOLDER,
+            ],
+            $policy->redactBody('"password=CANARY"', 'password=CANARY'),
+            'A decoded scalar string must be masked and suppress the raw body.',
+        );
+        self::assertSame(
+            [
+                'decoded' => 'plain text',
+                'raw' => '"plain text"',
+            ],
+            $policy->redactBody('"plain text"', 'plain text'),
+            'A safe decoded string must keep its raw body.',
         );
     }
 
@@ -162,17 +295,31 @@ final class CapturePolicyTest extends TestCase
             $policy->redactBody('page=1', ['page' => 1]),
             'A safe decoded body may retain its bounded raw form.',
         );
+        self::assertSame(
+            [
+                'decoded' => ['page' => '1'],
+                'raw' => SensitiveDataRedactor::PLACEHOLDER,
+            ],
+            $policy->redactBody('page=1&token=secret', ['page' => '1']),
+            'A raw secret the decoded body does not show must still suppress the raw body.',
+        );
     }
 
     public function testRedactBodyTruncatesOpaqueBodiesAtTheByteLimit(): void
     {
         self::assertSame(
-            ['decoded' => null, 'raw' => 'abc' . SensitiveDataRedactor::TRUNCATED],
+            [
+                'decoded' => null,
+                'raw' => 'abc' . SensitiveDataRedactor::TRUNCATED,
+            ],
             (new CapturePolicy(maxBodyBytes: 3))->redactBody('abcdef', null),
             'Opaque bodies must be truncated at the configured byte limit.',
         );
         self::assertSame(
-            ['decoded' => null, 'raw' => 'abc'],
+            [
+                'decoded' => null,
+                'raw' => 'abc',
+            ],
             (new CapturePolicy(maxBodyBytes: 3))->redactBody('abc', null),
             'A body exactly at the byte limit must not be truncated.',
         );
@@ -266,6 +413,70 @@ final class CapturePolicyTest extends TestCase
         );
     }
 
+    public function testRedactTextMasksCookieAndAuthorizationHeadersUpToTheEndOfTheLine(): void
+    {
+        $policy = new CapturePolicy();
+
+        self::assertSame(
+            "Cookie: [redacted]\nAccept: text/html",
+            $policy->redactText("Cookie: id=alpha; theme=beta\nAccept: text/html"),
+            'Every pair of a cookie header must be masked.',
+        );
+        self::assertSame(
+            "Set-Cookie: [redacted]\r\nHTTP_COOKIE=[redacted]",
+            $policy->redactText("Set-Cookie: id=alpha; Path=/\r\nHTTP_COOKIE=id=alpha; theme=beta"),
+            'Prefixed cookie names must be masked up to the line break.',
+        );
+        self::assertSame(
+            'Proxy-Authorization: [redacted]',
+            $policy->redactText('Proxy-Authorization: Digest username="u", response="r"'),
+            'Every parameter of an authorization header must be masked.',
+        );
+        self::assertSame(
+            'mycookie=[redacted]; theme=beta; cookie_path=[redacted]; next=kept',
+            (new CapturePolicy(['mycookie', 'cookie_path']))->redactText(
+                'mycookie=alpha; theme=beta; cookie_path=/; next=kept',
+            ),
+            'Only complete cookie header names may extend the value to the line break.',
+        );
+    }
+
+    public function testRedactTextMasksQuotedValuesUpToTheirClosingQuote(): void
+    {
+        $policy = new CapturePolicy();
+
+        self::assertSame(
+            '{"password":"[redacted]","ok":1}',
+            $policy->redactText('{"password":"alpha,beta","ok":1}'),
+            'A delimiter inside a quoted value must not end it.',
+        );
+        self::assertSame(
+            '{"password":"[redacted]","ok":1}',
+            $policy->redactText('{"password":"al\"pha,\\\\","ok":1}'),
+            'Escaped quotes and backslashes must stay inside the value.',
+        );
+        self::assertSame(
+            "password='[redacted]' next=kept",
+            $policy->redactText("password='alpha;beta' next=kept"),
+            'Single-quoted values must be masked up to their closing quote.',
+        );
+        self::assertSame(
+            "password=[redacted]\nnext=kept",
+            $policy->redactText("password=\"alpha,beta\nnext=kept"),
+            'An unterminated quoted value must be masked up to the line break.',
+        );
+        self::assertSame(
+            'password=[redacted]',
+            $policy->redactText('password="alpha\\'),
+            'A trailing escape must not reach past the end of the text.',
+        );
+        self::assertSame(
+            'password="[redacted]"; next=kept',
+            $policy->redactText('password=""; next=kept'),
+            'An empty quoted value must still carry the marker.',
+        );
+    }
+
     public function testRedactTextPreservesSensitiveLookingAssignmentsWhenNoRuleSourceIsConfigured(): void
     {
         $policy = new CapturePolicy(sensitiveKeys: [], sensitiveKeyPrefixes: [], sensitiveKeyPatterns: []);
@@ -290,6 +501,56 @@ final class CapturePolicyTest extends TestCase
             'tokenSuffix=visible',
             $policy->redactText('tokenSuffix=visible'),
             'Sensitive keys must not match longer suffix keys.',
+        );
+    }
+
+    public function testRedactTextSuppressesTextThePatternCannotParse(): void
+    {
+        $limit = ini_get('pcre.backtrack_limit');
+
+        ini_set('pcre.backtrack_limit', '10');
+
+        try {
+            $redacted = (new CapturePolicy())->redactText('password=CANARY ' . str_repeat('a', 2_000));
+        } finally {
+            ini_set('pcre.backtrack_limit', (string) $limit);
+        }
+
+        self::assertSame(
+            SensitiveDataRedactor::PLACEHOLDER,
+            $redacted,
+            'Unparsable text must be replaced as a whole.',
+        );
+    }
+
+    public function testRedactUrlChecksQueryKeysBeforePhpCanonicalizesThem(): void
+    {
+        $policy = (new CapturePolicy())->withAdditionalSensitiveKeys(['billing.pin', 'card number']);
+
+        self::assertSame(
+            '/pay?billing_pin=%5Bredacted%5D&page=1&a_b=kept#done',
+            $policy->redactUrl('/pay?billing.pin=CANARY&page=1&a.b=kept#done'),
+            'A dotted key must be checked as sent.',
+        );
+        self::assertSame(
+            '/pay?billing_pin=%5Bredacted%5D',
+            $policy->redactUrl('/pay?billing%2Epin=ONE&billing.pin=TWO'),
+            'Encoded and repeated spellings must be masked.',
+        );
+        self::assertSame(
+            '/pay?billing_pin=%5Bredacted%5D&card_number=%5Bredacted%5D',
+            $policy->redactUrl('/pay?billing.pin[last]=1234&card+number=5555'),
+            'Nested values and spaces encoded as plus signs must be masked.',
+        );
+        self::assertSame(
+            '/pay?billing_pin=%5Bredacted%5D&page=1',
+            $policy->redactUrl('/pay?billing.pin&&page=1'),
+            'A key without a value and an empty pair must be handled.',
+        );
+        self::assertSame(
+            '/pay?user%5Bpassword%5D=%5Bredacted%5D&user%5Bname%5D=kept',
+            $policy->redactUrl('/pay?user[password]=CANARY&user[name]=kept'),
+            'Nested keys must keep their recursive redaction.',
         );
     }
 

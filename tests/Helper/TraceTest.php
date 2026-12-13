@@ -16,7 +16,10 @@ final class TraceTest extends TestCase
 {
     public function testRenderAppliesPathMappingsToTheLinkTargetOnly(): void
     {
-        $frame = ['file' => '/app/data/file.php', 'line' => 10];
+        $frame = [
+            'file' => '/app/data/file.php',
+            'line' => 10,
+        ];
 
         self::assertSame(
             '<a href="ide://open?url=file:///app/localdata/file.php&amp;line=10">/app/data/file.php:10</a>',
@@ -71,12 +74,33 @@ final class TraceTest extends TestCase
         );
     }
 
+    public function testRenderEncodesQueryDelimitersOfTheDefaultLinkPath(): void
+    {
+        self::assertSame(
+            '<a href="ide://open?url=file:///work/A%26B%23C.php&amp;line=7">/work/A&amp;B#C.php:7</a>',
+            Trace::create()->render(['file' => '/work/A&B#C.php', 'line' => 7]),
+            'Ampersand and hash must not split the IDE link query.',
+        );
+        self::assertSame(
+            '<a href="ide://open?url=file:///work/my%20dir/100%25%2Bq%3F.php&amp;line=7">/work/my dir/100%+q?.php:7</a>',
+            Trace::create()->render(['file' => '/work/my dir/100%+q?.php', 'line' => 7]),
+            'Space, percent, plus, and question mark must be percent-encoded.',
+        );
+        self::assertSame(
+            '<a href="phpstorm://open?file=/work/A&amp;B#C.php&amp;line=7">/work/A&amp;B#C.php:7</a>',
+            Trace::create()
+                ->withTemplate('<a href="phpstorm://open?file={file}&amp;line={line}">{text}</a>')
+                ->render(['file' => '/work/A&B#C.php', 'line' => 7]),
+            'A custom template must keep receiving the escaped path unchanged.',
+        );
+    }
+
     public function testRenderEscapesSourceLinksAndUnsupportedFrames(): void
     {
         self::assertSame(
-            '<a href="ide://open?url=file:///a&lt;b.php&amp;x&amp;line=7">/a&lt;b.php&amp;x:7</a>',
+            '<a href="ide://open?url=file:///a%3Cb.php%26x&amp;line=7">/a&lt;b.php&amp;x:7</a>',
             Trace::create()->render(['file' => '/a<b.php&x', 'line' => 7]),
-            'Source labels and URLs must be escaped.',
+            'Source labels must be escaped and link paths percent-encoded.',
         );
         self::assertSame(
             '[]',
@@ -187,7 +211,10 @@ final class TraceTest extends TestCase
 
     public function testWithersReturnIndependentCopies(): void
     {
-        $frame = ['file' => '/app/file.php', 'line' => 10];
+        $frame = [
+            'file' => '/app/file.php',
+            'line' => 10,
+        ];
 
         $base = Trace::create();
 

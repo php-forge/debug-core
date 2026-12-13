@@ -22,6 +22,7 @@ final class CollectorFixture implements CollectorInterface
      * @param bool $failShutdown Whether shutdown should fail.
      * @param int $startupFailuresRemaining Number of startup calls that should fail.
      * @param int $shutdownFailuresRemaining Number of shutdown calls that should fail before succeeding.
+     * @param string $captureFailureMessage Message of the exception thrown when capture fails.
      */
     public function __construct(
         private readonly string $collectorId,
@@ -32,6 +33,7 @@ final class CollectorFixture implements CollectorInterface
         private int $startupFailuresRemaining = 0,
         private readonly string $startupFailureMessage = 'Collector startup failed.',
         private int $shutdownFailuresRemaining = 0,
+        private readonly string $captureFailureMessage = 'Collector capture failed.',
     ) {}
 
     /**
@@ -41,7 +43,7 @@ final class CollectorFixture implements CollectorInterface
     {
         if ($this->failCapture) {
             throw new RuntimeException(
-                'Collector capture failed.',
+                $this->captureFailureMessage,
             );
         }
 

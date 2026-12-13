@@ -263,6 +263,24 @@ final class SidebarRendererTest extends TestCase
         );
     }
 
+    public function testRenderShowsConsoleExitCodeZeroAsSuccess(): void
+    {
+        $view = new SidebarView(
+            snapshot: SidebarSnapshot::fromSummary(
+                RequestSummaryFixture::create(['method' => 'CONSOLE', 'url' => 'php yii migrate', 'statusCode' => 0]),
+                new SidebarNavigation(),
+                'Current request',
+            ),
+            navItems: [],
+        );
+
+        self::assertStringContainsString(
+            '<span class="yii-debug-snapshot-status yii-debug-status-2xx" data-snapshot-field="status">0</span>',
+            SidebarRenderer::render($view),
+            "A console exit code '0' must read as a successful exit, not a dash.",
+        );
+    }
+
     public function testRenderShowsDashWhenStatusCodeIsZero(): void
     {
         $view = new SidebarView(snapshot: $this->snapshot(statusCode: 0), navItems: []);

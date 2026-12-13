@@ -19,6 +19,33 @@ use function mktime;
 #[Group('sidebar')]
 final class SidebarSnapshotTest extends TestCase
 {
+    public function testFromSummaryDerivesTheConsoleExitOutcome(): void
+    {
+        $navigation = new SidebarNavigation();
+
+        $success = SidebarSnapshot::fromSummary(
+            RequestSummaryFixture::create(['method' => 'CONSOLE', 'url' => 'php yii migrate', 'statusCode' => 0]),
+            $navigation,
+            'Current request',
+        );
+        $failure = SidebarSnapshot::fromSummary(
+            RequestSummaryFixture::create(['method' => 'CONSOLE', 'url' => 'php yii migrate', 'statusCode' => 200]),
+            $navigation,
+            'Current request',
+        );
+
+        self::assertSame(
+            '2xx',
+            $success->statusVariant,
+            "A console exit code '0' must use the success variant.",
+        );
+        self::assertSame(
+            '5xx',
+            $failure->statusVariant,
+            "A console exit code '200' must use the failure variant.",
+        );
+    }
+
     public function testFromSummaryDerivesTheRequestIdentity(): void
     {
         $navigation = new SidebarNavigation(isCursor: true, cursorInitTag: 'tag-2');

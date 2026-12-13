@@ -7,6 +7,7 @@ namespace PHPForge\Debug\Helper;
 use Closure;
 use PHPForge\Debug\Panel\Request\RequestDiagnosticValueRenderer;
 
+use function rawurlencode;
 use function rtrim;
 use function str_replace;
 use function str_starts_with;
@@ -21,6 +22,8 @@ final class Trace
 {
     /**
      * Default template: an `ide://` deep link IDE extensions resolve into "open file at line".
+     *
+     * With this template the file path is percent-encoded, keeping `/` and `:`, before it is escaped for the attribute.
      */
     public const string DEFAULT_TEMPLATE = '<a href="ide://open?url=file://{file}&amp;line={line}">{text}</a>';
 
@@ -84,6 +87,11 @@ final class Trace
             if ($template === null) {
                 return RequestDiagnosticValueRenderer::escape(Dump::asString($rendered));
             }
+        }
+
+        // The built-in template places the path inside a URL query value, where `&`, `#`, and `%` act as separators.
+        if ($template === self::DEFAULT_TEMPLATE) {
+            $file = str_replace(['%2F', '%3A'], ['/', ':'], rawurlencode($file));
         }
 
         return strtr(

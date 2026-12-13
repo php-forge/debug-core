@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Tests\Storage;
 
+use LogicException;
+use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Storage\{ExceptionSnapshot, HydrationException, PanelFailure};
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -15,6 +17,26 @@ use RuntimeException;
 #[Group('storage')]
 final class PanelFailureTest extends TestCase
 {
+    public function testFromThrowableAppliesTheGivenPolicyToTheExceptionChain(): void
+    {
+        $failure = PanelFailure::fromThrowable(
+            PanelFailure::CAPTURE,
+            new RuntimeException('outer', 0, new LogicException('member=CANARY')),
+            (new CapturePolicy())->withAdditionalSensitiveKeys(['member']),
+        );
+
+        self::assertSame(
+            'member=[redacted]',
+            $failure->exception->getPrevious()?->getMessage(),
+            'The host policy must reach the previous exception.',
+        );
+        self::assertStringNotContainsString(
+            'CANARY',
+            (string) $failure->exception,
+            'The aggregate string must not retain the secret.',
+        );
+    }
+
     public function testRoundTripsTheCapturedStageAndException(): void
     {
         $failure = PanelFailure::fromThrowable(PanelFailure::HYDRATE, new RuntimeException('boom'));
