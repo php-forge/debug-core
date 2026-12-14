@@ -27,6 +27,10 @@ These behaviors are intended; do not "fix" them as incidental cleanups:
   while a corrupt file or an invalid tag yields a `StorageException` in `error`.
 - `Panel\Log\LogContext::normalize()` applies the host `Capture\CapturePolicy` to the PSR-3 context only. The core does
   not redact the log message text; do not add redaction there.
+- `Helper\Vocabulary::isConsoleRun()` reads a capture as a console run only when its method is
+  `Vocabulary::CONSOLE_METHOD` and its URL is a command line: not empty and not starting with a scheme or a slash. A web
+  request sent with the `CONSOLE` verb stays a web request. Store the rebuilt command line as the URL of a console run
+  and its exit code as the status code; do not compare the method alone.
 - `Toolbar\ToolbarInjector::inject()` inserts the markup before the last case-insensitive `</body>` found by string
   search, not by parsing HTML, and appends it when there is none.
 

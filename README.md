@@ -44,7 +44,7 @@ Install an adapter, not this package. Debug Core is pulled in transitively:
 If you develop an adapter:
 
 ```bash
-composer require php-forge/debug-core:^0.1
+composer require php-forge/debug-core:^0.2
 ```
 
 PHP 8.3 or later and the `ctype`, `intl`, `mbstring`, and `tokenizer` extensions are required.
@@ -55,6 +55,8 @@ The core owns snapshot capture, persistence, comparison, and the shared UI. A fr
 
 - collecting framework data through `PHPForge\Debug\CollectorInterface`, the single collector contract shared with
   provider-owned collectors, and returning the persisted payload from `capture()`;
+- storing a console run under the `Helper\Vocabulary::CONSOLE_METHOD` method with its rebuilt command line as the URL,
+  so `Vocabulary::isConsoleRun()` tells it apart from a web request sent with the `CONSOLE` verb;
 - exposing the toolbar data endpoints and deciding when a response receives the toolbar;
 - defining and publishing assets through its own framework;
 - rendering the shared templates with its view component;
