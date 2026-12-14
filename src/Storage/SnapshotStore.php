@@ -84,7 +84,7 @@ final class SnapshotStore
     {
         $this->initialize();
 
-        $lock = $this->acquireLock(LOCK_EX);
+        $lock = $this->acquireLock();
 
         try {
             $patterns = [
@@ -130,7 +130,7 @@ final class SnapshotStore
         }
 
         try {
-            $lock = $this->acquireLock(LOCK_EX);
+            $lock = $this->acquireLock();
         } catch (StorageException $error) {
             return new ManifestReadResult([], $error);
         }
@@ -199,7 +199,7 @@ final class SnapshotStore
         }
 
         try {
-            $lock = $this->acquireLock(LOCK_EX);
+            $lock = $this->acquireLock();
         } catch (StorageException $error) {
             return new SnapshotReadResult(null, $error);
         }
@@ -274,7 +274,7 @@ final class SnapshotStore
 
         $this->initialize();
 
-        $lock = $this->acquireLock(LOCK_EX);
+        $lock = $this->acquireLock();
 
         try {
             $this->recoverTransaction();
@@ -330,13 +330,11 @@ final class SnapshotStore
     }
 
     /**
-     * Opens and acquires a checked filesystem lock.
-     *
-     * @param int<0, 7> $operation Lock operation passed to {@see flock()}.
+     * Opens and acquires an exclusive filesystem lock.
      *
      * @return resource Acquired lock handle.
      */
-    private function acquireLock(int $operation): mixed
+    private function acquireLock(): mixed
     {
         $lockFile = $this->lockFile();
 
@@ -348,7 +346,7 @@ final class SnapshotStore
             );
         }
 
-        if (!@flock($lock, $operation)) {
+        if (!@flock($lock, LOCK_EX)) {
             fclose($lock);
 
             throw new StorageException(
@@ -738,8 +736,8 @@ final class SnapshotStore
             || !is_string($transaction['state'] ?? null)
             || !is_string($transaction['tag'] ?? null)
             || !self::isValidTag($transaction['tag'])
-            || (!isset($transaction['snapshotBefore']) && !array_key_exists('snapshotBefore', $transaction))
-            || (!isset($transaction['manifestBefore']) && !array_key_exists('manifestBefore', $transaction))
+            || !array_key_exists('snapshotBefore', $transaction)
+            || !array_key_exists('manifestBefore', $transaction)
             || $transaction['snapshotBefore'] !== null && !is_string($transaction['snapshotBefore'])
             || $transaction['manifestBefore'] !== null && !is_string($transaction['manifestBefore'])
         ) {

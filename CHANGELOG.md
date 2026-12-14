@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## 0.1.5 Under development
 
 - fix: redact secrets before binary encoding and in bodies, URLs and PHP Info; harden snapshot writes and cleanup; read console exit `0` as success.
+- refactor: simplify journal validation and exclusive lock acquisition in `SnapshotStore`.
 
 ## 0.1.4 December 11, 2026
 
