@@ -153,13 +153,13 @@ final readonly class CapturePolicy
      */
     public function redactBody(#[SensitiveParameter] string $raw, #[SensitiveParameter] mixed $decoded): array
     {
-        $sanitized = match (true) {
-            is_array($decoded) => $this->redactLeaves($this->redact($decoded)),
-            is_object($decoded) => $this->redactLeaves($this->redact(get_object_vars($decoded))),
-            is_string($decoded) => $this->redactText($decoded),
-            default => $decoded,
-        };
+        $value = is_object($decoded) ? get_object_vars($decoded) : $decoded;
 
+        if (is_array($value)) {
+            $value = $this->redact($value);
+        }
+
+        $sanitized = $this->redactLeaves($value);
         $body = $this->redactText($raw);
 
         if ($sanitized !== $decoded || ($decoded !== null && $body !== $raw)) {
@@ -296,23 +296,15 @@ final readonly class CapturePolicy
     }
 
     /**
-     * Applies {@see redactText()} to every string leaf of a key-redacted value tree.
-     *
-     * @param array<array-key, mixed> $value Value tree already bounded and masked by key.
-     *
-     * @return array<array-key, mixed> Value tree with redacted string leaves.
+     * Applies the same text rules to a scalar body and to the leaves of a bounded, key-redacted tree.
      */
-    private function redactLeaves(#[SensitiveParameter] array $value): array
+    private function redactLeaves(#[SensitiveParameter] mixed $value): mixed
     {
-        foreach ($value as $key => $item) {
-            $value[$key] = match (true) {
-                is_string($item) => $this->redactText($item),
-                is_array($item) => $this->redactLeaves($item),
-                default => $item,
-            };
-        }
-
-        return $value;
+        return match (true) {
+            is_string($value) => $this->redactText($value),
+            is_array($value) => array_map($this->redactLeaves(...), $value),
+            default => $value,
+        };
     }
 
     /**

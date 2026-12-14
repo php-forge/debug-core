@@ -206,6 +206,20 @@ final class CapturePolicyTest extends TestCase
         );
     }
 
+    public function testRedactBodyNormalizesAnObjectWithoutKeepingItsRawForm(): void
+    {
+        $fields = ['pages' => [7 => 'visible']];
+
+        self::assertSame(
+            [
+                'decoded' => $fields,
+                'raw' => SensitiveDataRedactor::PLACEHOLDER,
+            ],
+            (new CapturePolicy())->redactBody('{"pages":{"7":"visible"}}', (object) $fields),
+            'A change of representation must suppress the raw body even when all fields are safe.',
+        );
+    }
+
     public function testRedactBodyRedactsDecodedStringLeavesInBothRepresentations(): void
     {
         $policy = new CapturePolicy();

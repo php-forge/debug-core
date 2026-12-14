@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PHPForge\Debug\Tests\Storage;
 
 use LogicException;
+use PHPForge\Debug\Capture\CapturePolicy;
+use PHPForge\Debug\Panel\Request\RequestSnapshot;
 use PHPForge\Debug\Storage\{DebugSnapshot, PanelFailure, RequestSummary, SnapshotStore, StorageException};
 use PHPForge\Debug\Tests\Support\MockerExtension;
 use PHPUnit\Framework\Attributes\{Group, RequiresOperatingSystemFamily, TestWith};
@@ -753,6 +755,65 @@ final class SnapshotStoreTest extends TestCase
         );
     }
 
+    public function testPersistedRequestBodyMasksBinaryLeavesBeforeEncoding(): void
+    {
+        $policy = new CapturePolicy(sensitiveKeyPrefixes: ['private_']);
+
+        $fields = [
+            'private_id' => "CANARY\xFF",
+            'notes' => [
+                7 => "\xFE PRIVATE_ID=CANARY; page=2",
+                9 => "\xFD visible",
+            ],
+        ];
+
+        $body = $policy->redactBody(http_build_query($fields), $fields);
+
+        $request = RequestSnapshot::capture(
+            [
+                'requestBody' => [
+                    'Decoded' => $body['decoded'],
+                    'Raw' => $body['raw'],
+                ],
+                'statusCode' => 200,
+            ],
+        );
+
+        $store = $this->store();
+
+        $store->writeSnapshot(
+            new DebugSnapshot($this->summary('body', 1.0), ['request' => $request->jsonSerialize()], []),
+            10,
+        );
+
+        $payload = $store->readSnapshot('body')?->panels['request'] ?? self::fail('Missing request panel.');
+
+        $bytes = [];
+
+        array_walk_recursive(
+            $payload,
+            static function (mixed $value, int|string $key) use (&$bytes): void {
+                if ($key === 'data' && is_string($value)) {
+                    $bytes[] = base64_decode($value, true);
+                }
+            },
+        );
+
+        self::assertStringNotContainsString(
+            'CANARY',
+            (string) file_get_contents("{$this->path}/body.json"),
+            'The stored body must not contain the original value.',
+        );
+        self::assertSame(
+            [
+                "\xFE PRIVATE_ID=[redacted]; page=2",
+                "\xFD visible",
+            ],
+            $bytes,
+            'Decoded binary fields must preserve the surrounding bytes and the untouched note.',
+        );
+    }
+
     public function testPreparedFirstWriteTransactionRemovesPartialFiles(): void
     {
         mkdir($this->path, recursive: true);
@@ -760,7 +821,10 @@ final class SnapshotStoreTest extends TestCase
 
         file_put_contents(
             "{$this->path}/current.json",
-            json_encode(new DebugSnapshot($this->summary('current', 1.0), [], []), JSON_THROW_ON_ERROR),
+            json_encode(
+                new DebugSnapshot($this->summary('current', 1.0), [], []),
+                JSON_THROW_ON_ERROR,
+            ),
         );
         file_put_contents(
             "{$this->path}/.debug-transaction.json",
