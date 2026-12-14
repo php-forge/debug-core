@@ -75,7 +75,7 @@ final class EventCapture
 
         foreach ($frames as $frame) {
             if (count($result) >= min(16, $limit)) {
-                break;
+                return $result;
             }
 
             $file = $frame['file'] ?? null;

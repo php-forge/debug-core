@@ -41,6 +41,18 @@ final class EventSequenceTest extends TestCase
         );
     }
 
+    public function testIndexKeepsTheFirstPositionOfARepeatedRow(): void
+    {
+        $row = new EventRow(100.0, 'event', 'Event', '0', 'Worker');
+        $sequence = new EventSequence([$row, $row]);
+
+        self::assertSame(
+            1,
+            $sequence->index($row),
+            'A later reference must not move the original observation.',
+        );
+    }
+
     public function testIntervalAcceptsEqualMonotonicClocks(): void
     {
         $start = self::row('enter', 10.0);
@@ -70,6 +82,18 @@ final class EventSequenceTest extends TestCase
         self::assertNull(
             $sequence->interval($start),
             'Matching correlation IDs alone must not turn inconsistent lifecycle observations into an interval.',
+        );
+    }
+
+    public function testIntervalRequiresAnEntryClock(): void
+    {
+        $start = self::row('enter', null);
+
+        $sequence = new EventSequence([$start, self::row('leave', 10.0)]);
+
+        self::assertNull(
+            $sequence->interval($start),
+            'A missing entry clock must not be treated as zero.',
         );
     }
 

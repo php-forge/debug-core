@@ -266,6 +266,7 @@ final class PrintRParserProvider
         yield 'entry without brackets' => ["Array\n(\n    a => 1\n)\n"];
         yield 'entry at the wrong indentation' => ["Array\n(\n  [a] => 1\n)\n"];
         yield 'unterminated block' => ["Array\n(\n    [a] => 1\n"];
+        yield 'unterminated multi-line scalar' => ["Array\n(\n    [a] => first\nsecond\n"];
         yield 'unterminated nested block' => ["Array\n(\n    [a] => Array\n        (\n            [b] => 1\n)\n"];
         yield 'nested block without blank line' => ["Array\n(\n    [a] => Array\n        (\n        )\n    [b] => 1\n)\n"];
         yield 'nested block followed by text' => ["Array\n(\n    [a] => Array\n        (\n        )\nx\n)\n"];
