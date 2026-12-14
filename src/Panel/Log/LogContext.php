@@ -6,6 +6,7 @@ namespace PHPForge\Debug\Panel\Log;
 
 use DateTimeInterface;
 use PHPForge\Debug\Capture\CapturePolicy;
+use PHPForge\Debug\Helper\SensitiveDataRedactor;
 use PHPForge\Debug\Storage\Json;
 use SensitiveParameter;
 use Stringable;
@@ -76,10 +77,6 @@ final class LogContext
      * next free disambiguated key, such as `... #2`.
      */
     private const string MORE_KEY = '...';
-    /**
-     * Placeholder replacing the value of a key the capture policy denies.
-     */
-    private const string REDACTED = '[redacted]';
     /**
      * Marker appended to a string cut at {@see self::MAX_STRING_BYTES}.
      */
@@ -153,8 +150,11 @@ final class LogContext
 
             $name = (string) $key;
 
-            $result[self::uniqueKey(mb_strcut(Json::safeString($name), 0, self::MAX_KEY_BYTES), $result)]
-                = $policy->isSensitiveKey($name) ? self::REDACTED : self::value($value, $policy, $level, $budget);
+            $storedKey = self::uniqueKey(mb_strcut(Json::safeString($name), 0, self::MAX_KEY_BYTES), $result);
+
+            $result[$storedKey] = $policy->isSensitiveKey($name)
+                ? SensitiveDataRedactor::PLACEHOLDER
+                : self::value($value, $policy, $level, $budget);
         }
 
         return $result;

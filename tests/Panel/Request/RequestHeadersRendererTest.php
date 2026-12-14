@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Tests\Panel\Request;
 
+use DOMDocument;
+use DOMXPath;
 use PHPForge\Debug\Helper\CellMore;
 use PHPForge\Debug\Panel\Request\RequestHeadersRenderer;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 use function str_repeat;
+
+use const LIBXML_NOERROR;
+use const LIBXML_NOWARNING;
 
 /**
  * Unit tests for the directional Request header exchange.
@@ -18,6 +23,47 @@ use function str_repeat;
 #[Group('request')]
 final class RequestHeadersRendererTest extends TestCase
 {
+    public function testRenderBindsBothLanesToOneLiveFilter(): void
+    {
+        $html = RequestHeadersRenderer::render(
+            ['Accept' => 'text/html'],
+            ['Content-Type' => 'text/html'],
+        );
+
+        if ($html === '') {
+            self::fail(
+                'The header exchange must not be empty.',
+            );
+        }
+
+        $document = new DOMDocument();
+
+        self::assertTrue(
+            $document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING),
+            'Header markup must parse.',
+        );
+
+        $xpath = new DOMXPath($document);
+
+        $target = '//*[@data-yii-debug-filter-target="true"]';
+
+        self::assertSame(
+            1.0,
+            $xpath->evaluate('count(//input[@data-yii-debug-filter="true"])'),
+            'One search input must control the exchange.',
+        );
+        self::assertSame(
+            2.0,
+            $xpath->evaluate("count({$target}//section[@data-yii-debug-filter-group='true'])"),
+            'Both directions must be independently filterable within the shared target.',
+        );
+        self::assertSame(
+            1.0,
+            $xpath->evaluate("count({$target}//*[@data-yii-debug-filter-empty='true' and @hidden])"),
+            'The shared no-match message must start hidden.',
+        );
+    }
+
     public function testRenderBuildsOneSearchableInboundAndOutboundLedger(): void
     {
         $html = RequestHeadersRenderer::render(
@@ -182,6 +228,30 @@ final class RequestHeadersRendererTest extends TestCase
             'data-yii-debug-filter="true"',
             $html,
             'An empty exchange must not expose an inert search control.',
+        );
+    }
+
+    public function testRenderLabelsOneRequestFieldAndAnEmptyResponse(): void
+    {
+        $html = RequestHeadersRenderer::render(
+            ['Accept' => 'text/html'],
+            [],
+        );
+
+        self::assertStringContainsString(
+            '>1 field</span>',
+            $html,
+            'One header needs a singular count.',
+        );
+        self::assertStringContainsString(
+            '>0 fields</span>',
+            $html,
+            'An empty lane needs a plural count.',
+        );
+        self::assertStringContainsString(
+            'No response headers captured.',
+            $html,
+            'The absence message must identify the missing direction.',
         );
     }
 }

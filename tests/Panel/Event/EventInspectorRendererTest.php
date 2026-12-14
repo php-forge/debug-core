@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Tests\Panel\Event;
 
-use PHPForge\Debug\Panel\Event\{EventInspection, EventInspectorRenderer, EventRow, EventSequence};
+use PHPForge\Debug\Panel\Event\{EventCellRenderer, EventInspection, EventInspectorRenderer, EventRow, EventSequence};
 use PHPForge\Debug\Tests\Provider\EventInspectorRendererProvider;
 use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use PHPUnit\Framework\TestCase;
@@ -43,6 +43,18 @@ final class EventInspectorRendererTest extends TestCase
             'regardless of sorting or filtering',
             $html,
             'Controls must explain original chronology.',
+        );
+    }
+
+    public function testDetailCellRendersEscapedFramesInCaptureOrder(): void
+    {
+        $row = (new EventRow(10.0, 'event', 'Event', '0', 'Worker'))
+            ->withInspection((new EventInspection())->withTrace(['/app/<view>.php:7', '/app/index.php:2'], 'captured'));
+
+        self::assertStringContainsString(
+            "<pre>/app/&lt;view&gt;.php:7\n/app/index.php:2</pre>",
+            EventInspectorRenderer::renderDetailCell($row, new EventSequence([$row])),
+            'Source frames must share one escaped, line-separated block.',
         );
     }
 
@@ -197,13 +209,13 @@ final class EventInspectorRendererTest extends TestCase
     #[DataProviderExternal(EventInspectorRendererProvider::class, 'groupLimits')]
     public function testRenderLimitsGroupsUsingWholeCaptureCounts(int $groupCount, int $overflow): void
     {
-        $rows = [];
+        $rows = [new EventRow(10.0, '', '', '0', '')];
 
-        for ($index = 0; $index < $groupCount; $index++) {
+        for ($index = 1; $index < $groupCount; $index++) {
             $rows[] = new EventRow(10.0, "event{$index}", "App\\Event{$index}", '0', "App\\Worker{$index}");
         }
 
-        for ($index = 0; $index < 3; $index++) {
+        for ($index = 0; $index < 4; $index++) {
             $rows[] = new EventRow(10.0, 'event0', 'App\\Event0', '0', 'App\\Worker0');
         }
 
@@ -447,7 +459,7 @@ final class EventInspectorRendererTest extends TestCase
             'Observation gaps must not imply measured execution intervals.',
         );
         self::assertStringContainsString(
-            'title="Observed at ',
+            'title="Observed at ' . EventCellRenderer::renderTimeCell($row) . '"',
             $html,
             'The wall-clock timestamp must remain available.',
         );

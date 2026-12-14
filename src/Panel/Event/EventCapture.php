@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Debug\Panel\Event;
 
 use PHPForge\Debug\Capture\CapturePolicy;
+use PHPForge\Debug\Helper\SensitiveDataRedactor;
 
 use function array_key_exists;
 use function array_slice;
@@ -47,7 +48,7 @@ final class EventCapture
 
         foreach (array_slice($fields, 0, 16, true) as $key => $value) {
             $result[self::uniqueKey(mb_strcut($key, 0, self::MAX_KEY_BYTES), $result)] = self::text(
-                $policy->isSensitiveKey($key) ? '[redacted]' : $policy->redactText($value),
+                $policy->isSensitiveKey($key) ? SensitiveDataRedactor::PLACEHOLDER : $policy->redactText($value),
             );
         }
 
@@ -74,7 +75,7 @@ final class EventCapture
 
         foreach ($frames as $frame) {
             if (count($result) >= min(16, $limit)) {
-                break;
+                return $result;
             }
 
             $file = $frame['file'] ?? null;

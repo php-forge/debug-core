@@ -444,6 +444,25 @@ final class EventInspectionTest extends TestCase
         );
     }
 
+    public function testHydrationAcceptsInclusiveDiagnosticLimits(): void
+    {
+        $context = array_fill_keys(range('a', 'o'), 'value');
+
+        $context[str_repeat('k', 128)] = str_repeat('v', 2048);
+
+        $payload = (new EventInspection())
+            ->withContext($context, 'captured')
+            ->withTrace(array_fill(0, 16, str_repeat('f', 2048)), 'captured')
+            ->withLifecycle(1, 'enter', 0, 0.0)
+            ->jsonSerialize();
+
+        self::assertSame(
+            $payload,
+            EventInspection::fromArray($payload, '$.inspection')->jsonSerialize(),
+            'Full context and trace data must round-trip with a zero clock.',
+        );
+    }
+
     #[DataProviderExternal(EventInspectionProvider::class, 'invalidDiagnostics')]
     public function testHydrationRejectsInvalidDiagnostics(string $key, mixed $value, string $expectedMessage): void
     {

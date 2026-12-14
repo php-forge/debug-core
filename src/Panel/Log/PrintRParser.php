@@ -234,11 +234,18 @@ final class PrintRParser
             }
         }
 
-        while (($line = $this->lines[$this->cursor] ?? $close) !== $close && self::split($line, $start) === null) {
+        while (isset($this->lines[$this->cursor])) {
+            $line = $this->lines[$this->cursor];
+
+            if ($line === $close || self::split($line, $start) !== null) {
+                return DumpNode::scalar($text);
+            }
+
             $text .= "\n{$line}";
+
             $this->cursor++;
         }
 
-        return DumpNode::scalar($text);
+        return null;
     }
 }

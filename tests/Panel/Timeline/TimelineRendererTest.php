@@ -172,6 +172,21 @@ final class TimelineRendererTest extends TestCase
         );
     }
 
+    public function testRenderChartPrefixesTheCategoryWhenTheHeadingOnlyStartsWithIt(): void
+    {
+        $rows = TimelineGeometry::spans(
+            [new ProfileRow(0.0, 10.0, 'Queue\\Job', 'Queue\\Job::run', 0, 0, 0, 0, [])],
+            0.0,
+            100.0,
+        );
+
+        self::assertStringContainsString(
+            "aria-label=\"Queue\\Job\nQueue\\Job::run\n10.000 ms · 0.00 MB\"",
+            TimelineRenderer::renderChart($rows, []),
+            'A method name must not replace the full category line.',
+        );
+    }
+
     public function testRenderChartProducesExactSharedMarkup(): void
     {
         $rows = TimelineGeometry::spans(

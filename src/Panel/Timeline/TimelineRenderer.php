@@ -13,11 +13,11 @@ use UIAwesome\Html\Phrasing\{Em, Label, Span, Strong};
 use UIAwesome\Html\Root\{Footer, Header};
 use UIAwesome\Html\Sectioning\Section;
 
-use function explode;
 use function number_format;
 use function rtrim;
 use function sprintf;
 use function str_starts_with;
+use function strstr;
 
 /**
  * Renders the shared Timeline summary, filters, empty hint, and positioned span chart.
@@ -360,8 +360,12 @@ final class TimelineRenderer
             return '—';
         }
 
-        $shortName = Fqcn::shortName(explode('::', $category, 2)[0]);
+        $class = strstr($category, '::', true);
 
-        return $shortName === '' ? $category : $shortName;
+        $shortName = Fqcn::shortName($class === false ? $category : $class);
+
+        return $shortName === ''
+            ? $category
+            : $shortName;
     }
 }

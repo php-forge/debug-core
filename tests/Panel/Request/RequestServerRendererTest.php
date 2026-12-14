@@ -88,6 +88,38 @@ final class RequestServerRendererTest extends TestCase
         );
     }
 
+    public function testRenderForRequestFindsDuplicatesAfterUnrelatedSectionsAndRawEntries(): void
+    {
+        $view = new RequestView(
+            RequestHero::create('GET', 'https://example.test/orders'),
+            [
+                new RequestTab('Parameters', [], 'params'),
+                new RequestTab(
+                    'Headers',
+                    [
+                        new RequestSection('Response', [], id: 'response-headers'),
+                        new RequestSection('Request', ['Raw line', 'Accept' => 'text/html'], id: 'request-headers'),
+                    ],
+                    'headers',
+                ),
+            ],
+        );
+
+        $entries = [
+            'SERVER_PORT' => 443,
+            'REQUEST_URI' => '/orders',
+            'HTTP_ACCEPT' => 'text/html',
+        ];
+
+        $xpath = self::xpath(RequestServerRenderer::renderForRequest($entries, $view));
+
+        self::assertSame(
+            ['SERVER_PORT'],
+            self::names($xpath, '//div[@class="yii-debug-server-additional"]'),
+            'The queryless URI and the later named header must both match.',
+        );
+    }
+
     public function testRenderForRequestIgnoresUnrelatedSectionsAndMalformedOverviewUrl(): void
     {
         $view = self::view([]);
@@ -176,6 +208,24 @@ final class RequestServerRendererTest extends TestCase
             '13 additional / 13 captured',
             $html,
             'Potential duplicates must not be assumed equivalent.',
+        );
+    }
+
+    public function testRenderForRequestPreservesAnExplicitEmptyQuery(): void
+    {
+        $view = new RequestView(RequestHero::create('GET', 'https://example.test/orders?'), []);
+
+        $entries = [
+            'REQUEST_URI' => '/orders?',
+            'QUERY_STRING' => '',
+        ];
+
+        $xpath = self::xpath(RequestServerRenderer::renderForRequest($entries, $view));
+
+        self::assertSame(
+            ['QUERY_STRING'],
+            self::names($xpath, '//div[@class="yii-debug-server-additional"]'),
+            'The URI must match its trailing question mark without hiding the empty query value.',
         );
     }
 
@@ -268,6 +318,14 @@ final class RequestServerRendererTest extends TestCase
             'The complete raw view must start closed.',
         );
         self::assertSame(
+            'Original captured variables, including values already shown in Request and Headers.',
+            $xpath->evaluate(
+                'normalize-space(//details[@aria-label="Raw server variables"]'
+                . '//p[@class="yii-debug-diagnostic-empty-state"])',
+            ),
+            'The raw view must explain why it includes duplicates.',
+        );
+        self::assertSame(
             6,
             substr_count($html, 'data-yii-debug-filter="true"'),
             'Each group must have its own filter.',
@@ -276,6 +334,14 @@ final class RequestServerRendererTest extends TestCase
             6,
             substr_count($html, 'data-yii-debug-filter-scope="true"'),
             'Every filter must stay inside its group scope.',
+        );
+        self::assertSame(
+            6.0,
+            $xpath->evaluate(
+                'count(//details[.//*[@data-yii-debug-filter-target="true"]'
+                . '/*[@data-yii-debug-filter-empty="true" and @hidden]])',
+            ),
+            'Each group needs a filter target with its own initially hidden no-match message.',
         );
         self::assertStringContainsString(
             'aria-label="Filter Raw server variables"',

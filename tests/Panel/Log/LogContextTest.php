@@ -36,6 +36,26 @@ use const NAN;
 #[Group('log')]
 final class LogContextTest extends TestCase
 {
+    public function testNormalizeChecksTheOriginalKeyWhenAVisibleKeyIsCutToASensitiveName(): void
+    {
+        $name = str_repeat('k', 128);
+
+        self::assertSame(
+            [
+                $name => 'visible',
+                str_repeat('k', 125) . ' #2' => '[redacted]',
+            ],
+            LogContext::normalize(
+                [
+                    $name . 'Suffix' => 'visible',
+                    $name => "CANARY\xFF",
+                ],
+                new CapturePolicy([$name]),
+            ),
+            'Only the exact original name must be masked, even when the stored names collide.',
+        );
+    }
+
     public function testNormalizeCollapsesArraysNestedDeeperThanEightLevels(): void
     {
         $context = ['l1' => ['l2' => ['l3' => ['l4' => ['l5' => ['l6' => ['l7' => ['l8' => [1], 'v' => 1]]]]]]]];

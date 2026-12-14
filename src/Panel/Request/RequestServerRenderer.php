@@ -57,10 +57,10 @@ final class RequestServerRenderer
     {
         $url = parse_url($view->hero->getUrl());
 
-        $query = $url === false ? '' : ($url['query'] ?? '');
-        $target = $url === false ? '' : ($url['path'] ?? '');
+        $query = $url['query'] ?? '';
+        $target = $url['path'] ?? '';
 
-        if ($url !== false && isset($url['query'])) {
+        if (isset($url['query'])) {
             $target .= "?{$query}";
         }
 

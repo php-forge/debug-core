@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Tests\Panel\Mail;
 
+use Closure;
 use DateTimeImmutable;
 use PHPForge\Debug\Panel\Mail\MailEntry;
-use PHPUnit\Framework\Attributes\Group;
+use PHPForge\Debug\Tests\Provider\MailEntryProvider;
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use PHPUnit\Framework\TestCase;
 use Stringable;
 
 /**
  * Unit tests for {@see MailEntry} covering payload narrowing, address splitting, time parsing, the scalar-to-string
  * coercion of header/body fields, and the failed-send aggregate.
+ *
+ * {@see MailEntryProvider} for test case data providers.
  */
 #[Group('panel')]
 #[Group('mail')]
@@ -340,6 +344,39 @@ final class MailEntryTest extends TestCase
             ['reply1@example.com', 'reply2@example.com'],
             $message->getReplyTo(),
             'Reply-to must split on commas.',
+        );
+    }
+
+    /**
+     * @param Closure(MailEntry): MailEntry $update
+     * @param array<string, mixed> $changes
+     */
+    #[DataProviderExternal(MailEntryProvider::class, 'updates')]
+    public function testWithersReplaceOnlyTheSelectedFieldOnACopy(Closure $update, array $changes): void
+    {
+        $message = MailEntry::create(
+            'from@example.test',
+            ['to@example.test'],
+            'Notice',
+            true,
+        );
+
+        $original = $message->jsonSerialize();
+
+        $copy = $update($message);
+
+        self::assertSame(
+            $original,
+            $message->jsonSerialize(),
+            'The original message must remain unchanged.',
+        );
+        self::assertSame(
+            [
+                ...$original,
+                ...$changes,
+            ],
+            $copy->jsonSerialize(),
+            'Unrelated fields must be preserved.',
         );
     }
 }
