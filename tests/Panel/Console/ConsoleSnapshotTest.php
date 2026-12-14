@@ -45,6 +45,34 @@ final class ConsoleSnapshotTest extends TestCase
         );
     }
 
+    public function testCaptureRedactsABinaryExceptionMessageBeforeEncodingIt(): void
+    {
+        $exception = ConsoleSnapshot::captureException(
+            new RuntimeException(
+                "project_private_value=abc\xff",
+                0,
+                new LogicException("password=def\xff"),
+            ),
+            new CapturePolicy(['project_private_value']),
+        );
+
+        self::assertSame(
+            [
+                'project_private_value=[redacted]',
+                'RuntimeException: project_private_value=[redacted]',
+                'password=[redacted]',
+                'LogicException: password=[redacted]',
+            ],
+            [
+                $exception->getMessage(),
+                (string) $exception,
+                $exception->getPrevious()?->getMessage(),
+                (string) $exception->getPrevious(),
+            ],
+            'Policy and default keys must be redacted before a binary message is encoded.',
+        );
+    }
+
     public function testCaptureStoresInvalidUtf8AsBase64(): void
     {
         $binary = "\xff\xfe";

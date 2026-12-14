@@ -114,7 +114,7 @@ final readonly class ConsoleSnapshot implements PanelSnapshot
         CapturePolicy $policy,
     ): ExceptionSnapshot {
         return ExceptionSnapshot::fromArray(
-            self::withoutTraceText(ExceptionSnapshot::fromThrowable($exception), $policy),
+            self::withoutTraceText(ExceptionSnapshot::fromThrowable($exception), $exception, $policy),
         );
     }
 
@@ -191,21 +191,33 @@ final readonly class ConsoleSnapshot implements PanelSnapshot
      * Serializes an exception snapshot, redacting the message of every exception in the chain and replacing its text
      * by its class and that message.
      *
+     * The message is read from the throwable and redacted with the default policy and with `$policy` before binary
+     * text is made JSON-safe, so an encoded message never carries a secret either policy would have masked.
+     *
      * @param ExceptionSnapshot $exception Captured exception.
+     * @param Throwable $throwable Throwable `$exception` was captured from.
      * @param CapturePolicy $policy Policy redacting the sensitive assignments in the messages.
      *
      * @return array<string, mixed> Serialized exception chain.
      */
-    private static function withoutTraceText(ExceptionSnapshot $exception, CapturePolicy $policy): array
-    {
-        $message = $policy->redactText($exception->getMessage());
+    private static function withoutTraceText(
+        ExceptionSnapshot $exception,
+        #[SensitiveParameter]
+        Throwable $throwable,
+        CapturePolicy $policy,
+    ): array {
+        $message = Json::safeString($policy->redactText((new CapturePolicy())->redactText($throwable->getMessage())));
+
         $previous = $exception->getPrevious();
+        $previousThrowable = $throwable->getPrevious();
 
         return [
             ...$exception->jsonSerialize(),
             'message' => $message,
             'toString' => "{$exception->getClass()}: {$message}",
-            'previous' => $previous === null ? null : self::withoutTraceText($previous, $policy),
+            'previous' => $previous === null || $previousThrowable === null
+                ? null
+                : self::withoutTraceText($previous, $previousThrowable, $policy),
         ];
     }
 }
