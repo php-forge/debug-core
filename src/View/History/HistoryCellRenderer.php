@@ -45,6 +45,22 @@ final class HistoryCellRenderer
     }
 
     /**
+     * Returns whether a row is marked as critical in the History grid.
+     *
+     * A console run, as {@see Vocabulary::isConsoleRun()} decides, is critical when its exit code is not `0`; any other
+     * capture takes the verdict of the adapter's HTTP status rule.
+     *
+     * @param HistoryRow $row Typed history row.
+     * @param bool $httpCritical Whether the adapter counts the row's HTTP status code as critical.
+     *
+     * @return bool `true` when the row is critical; `false` otherwise.
+     */
+    public static function isCritical(HistoryRow $row, bool $httpCritical): bool
+    {
+        return Vocabulary::isConsoleRun($row->method, $row->url) ? $row->statusCode !== 0 : $httpCritical;
+    }
+
+    /**
      * Renders the AJAX column cell (`'Yes'` / `'No'`).
      */
     public static function renderAjaxCell(HistoryRow $row): string
@@ -99,11 +115,14 @@ final class HistoryCellRenderer
     }
 
     /**
-     * Renders the method column cell as vocabulary-colored text, or an empty string when the method was not captured.
+     * Renders the method column cell as vocabulary-colored text.
+     *
+     * The cell is empty when the method was not captured, and for a console run, as {@see Vocabulary::isConsoleRun()}
+     * decides, whose `CONSOLE` method is not an HTTP verb; a web request sent with the `CONSOLE` method keeps it.
      */
     public static function renderMethodCell(HistoryRow $row): string
     {
-        if ($row->method === '') {
+        if ($row->method === '' || Vocabulary::isConsoleRun($row->method, $row->url)) {
             return '';
         }
 
@@ -163,13 +182,17 @@ final class HistoryCellRenderer
     /**
      * Renders the status-code badge cell; an uncaptured (`0`) HTTP code renders the muted dash pill, never a `200`.
      *
-     * A console run shows its exit code instead, with the success badge for `0` and the failure badge otherwise.
+     * A console run, as {@see Vocabulary::isConsoleRun()} decides, shows its exit code instead, with the success badge
+     * for `0` and the failure badge otherwise. A web request sent with the `CONSOLE` method keeps its HTTP status
+     * badge.
      */
     public static function renderStatusCell(HistoryRow $row): string
     {
         return Span::tag()
-            ->class(Css::BADGE . ' ' . Css::status(Vocabulary::outcomeClass($row->method, $row->statusCode)))
-            ->content(Vocabulary::outcomeLabel($row->method, $row->statusCode))
+            ->class(
+                Css::BADGE . ' ' . Css::status(Vocabulary::outcomeClass($row->method, $row->url, $row->statusCode)),
+            )
+            ->content(Vocabulary::outcomeLabel($row->method, $row->url, $row->statusCode))
             ->render();
     }
 

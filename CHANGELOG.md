@@ -5,11 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.1.5 Under development
+## 0.2.0 Under development
 
-- fix: redact secrets before binary encoding and in bodies, URLs and PHP Info; harden snapshot writes and cleanup; read console exit `0` as success.
+- fix!: redact secrets before binary encoding and in bodies, URLs and PHP Info; harden snapshot writes and cleanup; read console exit `0` as success.
 - refactor: simplify journal validation and exclusive lock acquisition in `SnapshotStore`.
 - refactor: unify decoded body redaction and reuse the sensitive value marker in event and log contexts.
+- feat: share Console panel, `Text::uniqueKey()`, Timeline and History helpers; treat `CONSOLE`-verb web requests as web; drop unused console counters.
 
 ## 0.1.4 December 11, 2026
 

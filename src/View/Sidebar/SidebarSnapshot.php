@@ -44,7 +44,8 @@ final readonly class SidebarSnapshot
          */
         public int $statusCode,
         /**
-         * Status-pill CSS modifier ('2xx' / '3xx' / '4xx' / '5xx' / 'none') derived from `$method` and `$statusCode`.
+         * Status-pill CSS modifier ('2xx' / '3xx' / '4xx' / '5xx' / 'none') derived from `$method`, `$fullUrl`, and
+         * `$statusCode`.
          */
         public string $statusVariant,
         /**
@@ -83,10 +84,10 @@ final readonly class SidebarSnapshot
             title: $title,
             ariaLabel: $ariaLabel ?? $title,
             method: $summary->method,
-            path: Text::urlToPath($summary->url),
+            path: Text::urlToPath($summary->url, $summary->method),
             fullUrl: $summary->url,
             statusCode: $summary->statusCode,
-            statusVariant: Vocabulary::outcomeClass($summary->method, $summary->statusCode),
+            statusVariant: Vocabulary::outcomeClass($summary->method, $summary->url, $summary->statusCode),
             time: $unix > 0 ? date('H:i:s', $unix) : '',
             isAjax: $summary->ajax,
             navigation: $navigation,

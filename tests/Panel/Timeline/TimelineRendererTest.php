@@ -376,4 +376,23 @@ final class TimelineRendererTest extends TestCase
             'Visible spans must omit the hint.',
         );
     }
+
+    public function testRenderUnavailableProducesExactSharedMarkup(): void
+    {
+        self::assertSame(
+            <<<HTML
+            <div class="yii-debug-empty-state">
+            <h2>
+            Timeline unavailable
+            </h2><p>
+            This capture does not contain the valid request start, duration, and peak-memory values required to position the chart.
+            </p><p>
+            The profiling details remain available below.
+            </p>
+            </div>
+            HTML,
+            TimelineRenderer::renderUnavailable(),
+            'Unavailable card must render exactly.',
+        );
+    }
 }

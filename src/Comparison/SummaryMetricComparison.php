@@ -239,7 +239,7 @@ final readonly class SummaryMetricComparison
      */
     private static function status(RequestSummary $summary): string
     {
-        return $summary->statusCode === 0 && $summary->method !== Vocabulary::CONSOLE_METHOD
+        return $summary->statusCode === 0 && !Vocabulary::isConsoleRun($summary->method, $summary->url)
             ? 'Not captured'
             : (string) $summary->statusCode;
     }

@@ -106,7 +106,7 @@ final class SidebarRenderer
                 Span::tag()
                     ->class('yii-debug-snapshot-status ' . Css::status($snapshot->statusVariant))
                     ->addDataAttribute('snapshot-field', 'status')
-                    ->content(Vocabulary::outcomeLabel($snapshot->method, $snapshot->statusCode)),
+                    ->content(Vocabulary::outcomeLabel($snapshot->method, $snapshot->fullUrl, $snapshot->statusCode)),
                 $time,
                 $ajax,
             );
@@ -148,20 +148,36 @@ final class SidebarRenderer
     {
         $entries = [
             [
-                'newest', $navigation->isNewest, $navigation->newestUrl, ViewMessage::NEWEST_REQUEST->value,
-                ViewMessage::NEWEST_CAPTURED_REQUEST->value, 'chevrons-up',
+                'newest',
+                $navigation->isNewest,
+                $navigation->newestUrl,
+                ViewMessage::NEWEST_REQUEST->value,
+                ViewMessage::NEWEST_CAPTURED_REQUEST->value,
+                'chevrons-up',
             ],
             [
-                'newer', $navigation->hasNewer === false, $navigation->newerUrl, 'Newer request',
-                'Newer captured request', 'chevron-up',
+                'newer',
+                $navigation->hasNewer === false,
+                $navigation->newerUrl,
+                'Newer request',
+                'Newer captured request',
+                'chevron-up',
             ],
             [
-                'older', $navigation->hasOlder === false, $navigation->olderUrl, 'Older request',
-                'Older captured request', 'chevron-down',
+                'older',
+                $navigation->hasOlder === false,
+                $navigation->olderUrl,
+                'Older request',
+                'Older captured request',
+                'chevron-down',
             ],
             [
-                'oldest', $navigation->isOldest, $navigation->oldestUrl, 'Oldest request',
-                'Oldest captured request', 'chevrons-down',
+                'oldest',
+                $navigation->isOldest,
+                $navigation->oldestUrl,
+                'Oldest request',
+                'Oldest captured request',
+                'chevrons-down',
             ],
         ];
 

@@ -48,11 +48,12 @@ import { updateHistoryCapture } from "./history-capture.js";
   /**
    * Strip scheme/host/port from a captured URL so the snapshot card shows
    * just the request path — matches the CURRENT REQUEST card and saves
-   * horizontal space on long URLs (issue #23). Console invocations
-   * (`php yii ...`) and unparsable values are returned verbatim.
+   * horizontal space on long URLs (issue #23). The command line of a console
+   * run and unparsable values are returned verbatim, as `Text::urlToPath()`
+   * does.
    */
-  function urlToPath(url) {
-    if (!url || url.indexOf("php yii ") === 0) {
+  function urlToPath(url, consoleRun) {
+    if (!url || consoleRun) {
       return url;
     }
     try {
@@ -66,11 +67,14 @@ import { updateHistoryCapture } from "./history-capture.js";
   function snapshotFromRow(row) {
     var status = parseInt(row.getAttribute("data-yii-debug-status") || "0", 10);
     var rawUrl = row.getAttribute("data-yii-debug-url") || "";
+    var method = row.getAttribute("data-yii-debug-method") || "";
+    var consoleRun = isConsole(method, rawUrl);
     return {
       tag: row.getAttribute("data-yii-debug-tag") || "",
-      method: row.getAttribute("data-yii-debug-method") || "",
-      url: urlToPath(rawUrl),
+      method: method,
+      url: urlToPath(rawUrl, consoleRun),
       fullUrl: rawUrl,
+      consoleRun: consoleRun,
       status: status,
       time: row.getAttribute("data-yii-debug-time") || "",
       ajax: row.getAttribute("data-yii-debug-ajax") === "1",
@@ -79,15 +83,23 @@ import { updateHistoryCapture } from "./history-capture.js";
   }
 
   /**
-   * A console run stores its exit code as the status: `0` reads as a success
-   * and any other code as a failure. Keep aligned with `Vocabulary::outcome*()`.
+   * A console run is stored under the `CONSOLE` method with its rebuilt
+   * command line as the URL; a web request sent with the `CONSOLE` method
+   * keeps an absolute URL or path and stays a web request. A console run
+   * stores its exit code as the status: `0` reads as a success and any other
+   * code as a failure. Keep aligned with `Vocabulary::isConsoleRun()` and
+   * `Vocabulary::outcome*()`.
    */
-  function isConsole(method) {
-    return method === "CONSOLE";
+  function isConsole(method, url) {
+    return (
+      method === "CONSOLE" &&
+      url !== "" &&
+      !/^([a-z][a-z0-9+.-]*:)?\//i.test(url)
+    );
   }
 
-  function statusClass(status, method) {
-    if (isConsole(method)) return status === 0 ? "2xx" : "5xx";
+  function statusClass(status, consoleRun) {
+    if (consoleRun) return status === 0 ? "2xx" : "5xx";
     if (status >= 500) return "5xx";
     if (status >= 400) return "4xx";
     if (status >= 300) return "3xx";
@@ -95,8 +107,8 @@ import { updateHistoryCapture } from "./history-capture.js";
     return "none";
   }
 
-  function statusLabel(status, method) {
-    return status || isConsole(method) ? String(status) : "–";
+  function statusLabel(status, consoleRun) {
+    return status || consoleRun ? String(status) : "–";
   }
 
   function verbClass(method) {
@@ -131,12 +143,12 @@ import { updateHistoryCapture } from "./history-capture.js";
           el.removeAttribute("title");
         }
       } else if (field === "status") {
-        el.textContent = statusLabel(snap.status, snap.method);
+        el.textContent = statusLabel(snap.status, snap.consoleRun);
         STATUS_CLASSES.forEach(function (v) {
           el.classList.remove("yii-debug-status-" + v);
         });
         el.classList.add(
-          "yii-debug-status-" + statusClass(snap.status, snap.method),
+          "yii-debug-status-" + statusClass(snap.status, snap.consoleRun),
         );
       } else if (field === "time") {
         el.textContent = snap.time;

@@ -17,22 +17,6 @@ use PHPUnit\Framework\TestCase;
 #[Group('history')]
 final class HistorySummaryTest extends TestCase
 {
-    public function testConstructorDefaultsToNoConsoleRuns(): void
-    {
-        $summary = new HistorySummary(totalRequests: 1, statusBuckets: []);
-
-        self::assertSame(
-            0,
-            $summary->consoleSucceeded,
-            'Successful console runs must default to zero.',
-        );
-        self::assertSame(
-            0,
-            $summary->consoleFailed,
-            'Failed console runs must default to zero.',
-        );
-    }
-
     public function testFromManifestBucketsByStatusRange(): void
     {
         $summary = HistorySummary::fromManifest(
@@ -60,6 +44,30 @@ final class HistorySummaryTest extends TestCase
             ],
             $counts,
             'Bucket counts must reflect the manifest distribution.',
+        );
+    }
+
+    public function testFromManifestCountsAWebRequestSentWithTheConsoleMethodInItsHttpBucket(): void
+    {
+        $summary = HistorySummary::fromManifest(
+            [
+                $this->console(0),
+                RequestSummary::create('web-console')
+                    ->withRequest('https://example.test/?_method=CONSOLE', 'CONSOLE', '127.0.0.1', 1_700_000_000.0)
+                    ->withResponse(405),
+            ],
+        );
+
+        $counts = [];
+
+        foreach ($summary->statusBuckets as $bucket) {
+            $counts[$bucket->label] = $bucket->count;
+        }
+
+        self::assertSame(
+            ['4xx' => 1],
+            $counts,
+            'Web URL must enter the bucket of its HTTP status.',
         );
     }
 
@@ -92,16 +100,6 @@ final class HistorySummaryTest extends TestCase
             ['2xx' => 1, '4xx' => 1],
             $counts,
             'Console exit codes must never enter an HTTP bucket.',
-        );
-        self::assertSame(
-            3,
-            $summary->consoleSucceeded,
-            "Console runs exiting with '0' must count as successes.",
-        );
-        self::assertSame(
-            2,
-            $summary->consoleFailed,
-            'Console runs exiting with any other code must count as failures.',
         );
     }
 

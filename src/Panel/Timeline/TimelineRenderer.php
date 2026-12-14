@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Panel\Timeline;
 
-use PHPForge\Debug\Helper\{Format, Fqcn};
+use PHPForge\Debug\Helper\{EmptyState, Format, Fqcn};
+use PHPForge\Debug\Panel\Profile\ProfileMessage;
 use PHPForge\Debug\Theme\Css;
 use UIAwesome\Html\Flow\{Div, P};
 use UIAwesome\Html\Form\{Button, Form, InputHidden, InputNumber, InputText};
@@ -194,6 +195,21 @@ final class TimelineRenderer
                     ),
             )
             ->render();
+    }
+
+    /**
+     * Renders the card shown in place of the Timeline when the capture carries no usable Timeline geometry, such as a
+     * missing request start, duration, or peak memory.
+     *
+     * @return string Empty-state card markup.
+     */
+    public static function renderUnavailable(): string
+    {
+        return EmptyState::card(
+            ProfileMessage::TIMELINE_UNAVAILABLE_HEADLINE->value,
+            P::tag()->content(ProfileMessage::TIMELINE_UNAVAILABLE_EXPLANATION),
+            P::tag()->content(ProfileMessage::TIMELINE_UNAVAILABLE_DETAILS),
+        );
     }
 
     /**

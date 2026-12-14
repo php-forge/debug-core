@@ -19,6 +19,26 @@ use function mktime;
 #[Group('sidebar')]
 final class SidebarSnapshotTest extends TestCase
 {
+    public function testFromSummaryDerivesTheCommandLineOfAConsoleRunVerbatim(): void
+    {
+        $navigation = new SidebarNavigation();
+
+        $paths = [];
+
+        foreach (['app:import --force', 'yii app:import --force', 'php yii migrate/up'] as $commandLine) {
+            $paths[] = SidebarSnapshot::fromSummary(
+                RequestSummaryFixture::create(['method' => 'CONSOLE', 'url' => $commandLine, 'statusCode' => 0]),
+                $navigation,
+                'Current request',
+            )->path;
+        }
+
+        self::assertSame(
+            ['app:import --force', 'yii app:import --force', 'php yii migrate/up'],
+            $paths,
+            'Command line must not be read as a URL.',
+        );
+    }
     public function testFromSummaryDerivesTheConsoleExitOutcome(): void
     {
         $navigation = new SidebarNavigation();
@@ -43,6 +63,31 @@ final class SidebarSnapshotTest extends TestCase
             '5xx',
             $failure->statusVariant,
             "A console exit code '200' must use the failure variant.",
+        );
+    }
+
+    public function testFromSummaryDerivesTheHttpOutcomeOfAWebRequestSentWithTheConsoleMethod(): void
+    {
+        $navigation = new SidebarNavigation();
+
+        self::assertSame(
+            [
+                'none',
+                '4xx',
+            ],
+            [
+                SidebarSnapshot::fromSummary(
+                    RequestSummaryFixture::create(['method' => 'CONSOLE', 'statusCode' => 0]),
+                    $navigation,
+                    'Current request',
+                )->statusVariant,
+                SidebarSnapshot::fromSummary(
+                    RequestSummaryFixture::create(['method' => 'CONSOLE', 'url' => '/site/index', 'statusCode' => 405]),
+                    $navigation,
+                    'Current request',
+                )->statusVariant,
+            ],
+            'Web URL must keep the HTTP status variant.',
         );
     }
 

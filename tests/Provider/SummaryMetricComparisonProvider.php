@@ -22,22 +22,49 @@ final class SummaryMetricComparisonProvider
     public static function metrics(): iterable
     {
         yield 'console exit codes' => [
-            self::summary(['method' => 'CONSOLE', 'statusCode' => 0]),
-            self::summary(['method' => 'CONSOLE', 'statusCode' => 1]),
+            self::summary(['method' => 'CONSOLE', 'url' => 'php yii migrate/up', 'statusCode' => 0]),
+            self::summary(['method' => 'CONSOLE', 'url' => 'php yii migrate/up', 'statusCode' => 1]),
             0,
-            ['Status', '0', '1', 'Changed', 'neutral', null],
+            [
+                'Status',
+                '0',
+                '1',
+                'Changed',
+                'neutral',
+                null,
+            ],
         ];
         yield 'unchanged successful console exit' => [
-            self::summary(['method' => 'CONSOLE', 'statusCode' => 0]),
-            self::summary(['method' => 'CONSOLE', 'statusCode' => 0]),
+            self::summary(['method' => 'CONSOLE', 'url' => 'php yii migrate/up', 'statusCode' => 0]),
+            self::summary(['method' => 'CONSOLE', 'url' => 'php yii migrate/up', 'statusCode' => 0]),
             0,
-            ['Status', '0', '0', 'No change', 'neutral', null],
+            [
+                'Status',
+                '0',
+                '0',
+                'No change',
+                'neutral',
+                null,
+            ],
         ];
         yield 'uncaptured HTTP status' => [
             self::summary(['method' => 'GET', 'statusCode' => 0]),
             self::summary(['method' => 'GET', 'statusCode' => 200]),
             0,
             ['Status', 'Not captured', '200', 'Changed', 'neutral', null],
+        ];
+        yield 'uncaptured HTTP status of a web request sent with the console method' => [
+            self::summary(['method' => 'CONSOLE', 'url' => 'https://example.test/', 'statusCode' => 0]),
+            self::summary(['method' => 'CONSOLE', 'url' => '/site/index', 'statusCode' => 200]),
+            0,
+            [
+                'Status',
+                'Not captured',
+                '200',
+                'Changed',
+                'neutral',
+                null,
+            ],
         ];
         yield 'processingTime pair 13' => [
             self::summary(['processingTime' => null]),
