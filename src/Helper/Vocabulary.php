@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Helper;
 
+use function preg_match;
 use function strtoupper;
 
 /**
@@ -15,6 +16,30 @@ final class Vocabulary
      * Method under which adapters store a console command run; its status code holds the process exit code.
      */
     public const string CONSOLE_METHOD = 'CONSOLE';
+    /**
+     * Pattern matching a URL a web capture stores: an absolute URL with a scheme, a scheme-relative URL, or an absolute
+     * path.
+     */
+    private const string WEB_URL_PATTERN = '~^(?:[a-z][a-z0-9+.-]*:)?/~i';
+
+    /**
+     * Returns whether a capture describes a console run.
+     *
+     * A web client can send the `CONSOLE` method, directly or through a method override, so the method alone does not
+     * identify a console run. Adapters store the rebuilt command line of a console run as its URL, such as
+     * `php yii migrate/up` or `yii app:import`, which never starts with a scheme or a slash, while a web capture stores
+     * an absolute URL or an absolute path.
+     *
+     * @param string $method Captured method.
+     * @param string $url Captured URL, or the command line of a console run.
+     *
+     * @return bool `true` for a capture stored under {@see CONSOLE_METHOD} whose URL is a non-empty command line;
+     * `false` for any other capture, including a web request sent with the `CONSOLE` method.
+     */
+    public static function isConsoleRun(string $method, string $url): bool
+    {
+        return $method === self::CONSOLE_METHOD && $url !== '' && preg_match(self::WEB_URL_PATTERN, $url) !== 1;
+    }
 
     /**
      * Returns the level suffix (`error`, `warning`, `info`, `trace`, `profile`, or `other`) for a {@see LogLevel} wire
@@ -39,17 +64,18 @@ final class Vocabulary
     /**
      * Returns the status-class suffix of a capture outcome.
      *
-     * A console run, stored under {@see CONSOLE_METHOD}, reads its code as an exit code: `2xx` for a successful `0` and
+     * A console run, as {@see isConsoleRun()} decides, reads its code as an exit code: `2xx` for a successful `0` and
      * `5xx` for any other code. Every other capture uses {@see statusClass()}.
      *
      * @param string $method Captured method.
+     * @param string $url Captured URL, or the command line of a console run.
      * @param int $code Captured HTTP status code or console exit code.
      *
      * @return string Status-class suffix.
      */
-    public static function outcomeClass(string $method, int $code): string
+    public static function outcomeClass(string $method, string $url, int $code): string
     {
-        if ($method === self::CONSOLE_METHOD) {
+        if (self::isConsoleRun($method, $url)) {
             return $code === 0 ? '2xx' : '5xx';
         }
 
@@ -60,14 +86,15 @@ final class Vocabulary
      * Returns the display text of a capture outcome.
      *
      * @param string $method Captured method.
+     * @param string $url Captured URL, or the command line of a console run.
      * @param int $code Captured HTTP status code or console exit code.
      *
      * @return string Exit code of a console run, `0` included; otherwise the HTTP status code, or `–` when it was not
      * captured (`0`).
      */
-    public static function outcomeLabel(string $method, int $code): string
+    public static function outcomeLabel(string $method, string $url, int $code): string
     {
-        return $method === self::CONSOLE_METHOD || $code > 0 ? (string) $code : '–';
+        return $code > 0 || self::isConsoleRun($method, $url) ? (string) $code : '–';
     }
 
     /**

@@ -15,6 +15,51 @@ use PHPUnit\Framework\TestCase;
 #[Group('vocabulary')]
 final class VocabularyTest extends TestCase
 {
+    public function testIsConsoleRunNeedsTheConsoleMethodAndACommandLine(): void
+    {
+        self::assertSame(
+            [
+                true,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+            ],
+            [
+                Vocabulary::isConsoleRun(Vocabulary::CONSOLE_METHOD, 'php yii migrate/up'),
+                Vocabulary::isConsoleRun(Vocabulary::CONSOLE_METHOD, 'php yii'),
+                Vocabulary::isConsoleRun(Vocabulary::CONSOLE_METHOD, 'yii app:import /tmp/data.csv'),
+                Vocabulary::isConsoleRun(Vocabulary::CONSOLE_METHOD, 'app:import --force'),
+                Vocabulary::isConsoleRun('console', 'php yii migrate/up'),
+                Vocabulary::isConsoleRun('GET', 'php yii migrate/up'),
+                Vocabulary::isConsoleRun('GET', 'https://example.test/'),
+            ],
+            'Only the console method stored with a command line must match.',
+        );
+    }
+
+    public function testIsConsoleRunRejectsAWebRequestSentWithTheConsoleMethod(): void
+    {
+        self::assertSame(
+            [
+                false,
+                false,
+                false,
+                false,
+                false,
+            ],
+            [
+                Vocabulary::isConsoleRun(Vocabulary::CONSOLE_METHOD, 'https://example.test/?_method=CONSOLE'),
+                Vocabulary::isConsoleRun(Vocabulary::CONSOLE_METHOD, '/site/index'),
+                Vocabulary::isConsoleRun(Vocabulary::CONSOLE_METHOD, '//example.test/site/index'),
+                Vocabulary::isConsoleRun(Vocabulary::CONSOLE_METHOD, 'HTTP://EXAMPLE.TEST/'),
+                Vocabulary::isConsoleRun(Vocabulary::CONSOLE_METHOD, ''),
+            ],
+            'A web URL or no URL must keep the capture a web request.',
+        );
+    }
     public function testLogLevelMapsWireValuesToVocabularySuffixes(): void
     {
         $mappings = [
@@ -37,100 +82,145 @@ final class VocabularyTest extends TestCase
             );
         }
     }
+
     public function testOutcomeClassReadsConsoleExitCodesAndHttpStatusCodes(): void
     {
+        $command = 'php yii migrate/up';
+        $web = 'https://example.test/';
+
         $mappings = [
             [
                 Vocabulary::CONSOLE_METHOD,
+                $command,
                 0,
                 '2xx',
             ],
             [
                 Vocabulary::CONSOLE_METHOD,
+                $command,
                 1,
                 '5xx',
             ],
             [
                 Vocabulary::CONSOLE_METHOD,
+                $command,
                 200,
                 '5xx',
             ],
             [
                 Vocabulary::CONSOLE_METHOD,
+                $command,
                 255,
                 '5xx',
             ],
             [
+                Vocabulary::CONSOLE_METHOD,
+                $web,
+                0,
+                'none',
+            ],
+            [
+                Vocabulary::CONSOLE_METHOD,
+                '/site/index',
+                404,
+                '4xx',
+            ],
+            [
                 'console',
+                $command,
                 0,
                 'none',
             ],
             [
                 'GET',
+                $web,
                 0,
                 'none',
             ],
             [
                 'GET',
+                $web,
                 200,
                 '2xx',
             ],
             [
                 'POST',
+                $web,
                 404,
                 '4xx',
             ],
         ];
 
-        foreach ($mappings as [$method, $code, $expected]) {
+        foreach ($mappings as [$method, $url, $code, $expected]) {
             self::assertSame(
                 $expected,
-                Vocabulary::outcomeClass($method, $code),
-                "Method '{$method}' with code '{$code}' must map to '{$expected}'.",
+                Vocabulary::outcomeClass($method, $url, $code),
+                "Method '{$method}' at '{$url}' with code '{$code}' must map to '{$expected}'.",
             );
         }
     }
 
     public function testOutcomeLabelShowsConsoleExitCodesAndHidesUncapturedHttpStatus(): void
     {
+        $command = 'php yii migrate/up';
+        $web = 'https://example.test/';
+
         $mappings = [
             [
                 Vocabulary::CONSOLE_METHOD,
+                $command,
                 0,
                 '0',
             ],
             [
                 Vocabulary::CONSOLE_METHOD,
+                $command,
                 1,
                 '1',
             ],
             [
-                'console',
+                Vocabulary::CONSOLE_METHOD,
+                $web,
                 0,
                 '–',
             ],
             [
-                'GET',
-                0,
-                '–',
-            ],
-            [
-                'GET',
+                Vocabulary::CONSOLE_METHOD,
+                '/site/index',
                 200,
                 '200',
             ],
             [
+                'console',
+                $command,
+                0,
+                '–',
+            ],
+            [
+                'GET',
+                $web,
+                0,
+                '–',
+            ],
+            [
+                'GET',
+                $web,
+                200,
+                '200',
+            ],
+            [
+                '',
                 '',
                 1,
                 '1',
             ],
         ];
 
-        foreach ($mappings as [$method, $code, $expected]) {
+        foreach ($mappings as [$method, $url, $code, $expected]) {
             self::assertSame(
                 $expected,
-                Vocabulary::outcomeLabel($method, $code),
-                "Method '{$method}' with code '{$code}' must read '{$expected}'.",
+                Vocabulary::outcomeLabel($method, $url, $code),
+                "Method '{$method}' at '{$url}' with code '{$code}' must read '{$expected}'.",
             );
         }
     }
@@ -138,10 +228,18 @@ final class VocabularyTest extends TestCase
     public function testSqlVerbMapsStatementFamiliesToRestVerbs(): void
     {
         $mappings = [
-            'SELECT' => 'get', 'SHOW' => 'get', 'EXPLAIN' => 'get', 'DESCRIBE' => 'get', 'PRAGMA' => 'get',
+            'SELECT' => 'get',
+            'SHOW' => 'get',
+            'EXPLAIN' => 'get',
+            'DESCRIBE' => 'get',
+            'PRAGMA' => 'get',
             'INSERT' => 'post',
-            'UPDATE' => 'put', 'REPLACE' => 'put', 'UPSERT' => 'put',
-            'DELETE' => 'delete', 'DROP' => 'delete', 'TRUNCATE' => 'delete',
+            'UPDATE' => 'put',
+            'REPLACE' => 'put',
+            'UPSERT' => 'put',
+            'DELETE' => 'delete',
+            'DROP' => 'delete',
+            'TRUNCATE' => 'delete',
             'select' => 'get',
             'Insert' => 'post',
             'BOGUS' => 'other',
@@ -186,9 +284,11 @@ final class VocabularyTest extends TestCase
     public function testVerbMapsHttpMethodsToVocabularySuffixes(): void
     {
         $mappings = [
-            'GET' => 'get', 'HEAD' => 'get',
+            'GET' => 'get',
+            'HEAD' => 'get',
             'POST' => 'post',
-            'PUT' => 'put', 'PATCH' => 'put',
+            'PUT' => 'put',
+            'PATCH' => 'put',
             'DELETE' => 'delete',
             'get' => 'get',
             'pAtCh' => 'put',

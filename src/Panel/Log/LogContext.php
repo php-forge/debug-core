@@ -6,7 +6,7 @@ namespace PHPForge\Debug\Panel\Log;
 
 use DateTimeInterface;
 use PHPForge\Debug\Capture\CapturePolicy;
-use PHPForge\Debug\Helper\SensitiveDataRedactor;
+use PHPForge\Debug\Helper\{SensitiveDataRedactor, Text};
 use PHPForge\Debug\Storage\Json;
 use SensitiveParameter;
 use Stringable;
@@ -14,7 +14,6 @@ use Throwable;
 use UnitEnum;
 
 use function array_is_list;
-use function array_key_exists;
 use function count;
 use function get_debug_type;
 use function is_array;
@@ -139,7 +138,7 @@ final class LogContext
                 if ($isList) {
                     $result[] = $more;
                 } else {
-                    $result[self::uniqueKey(self::MORE_KEY, $result)] = $more;
+                    $result[Text::uniqueKey(self::MORE_KEY, $result, self::MAX_KEY_BYTES)] = $more;
                 }
 
                 break;
@@ -150,7 +149,11 @@ final class LogContext
 
             $name = (string) $key;
 
-            $storedKey = self::uniqueKey(mb_strcut(Json::safeString($name), 0, self::MAX_KEY_BYTES), $result);
+            $storedKey = Text::uniqueKey(
+                mb_strcut(Json::safeString($name), 0, self::MAX_KEY_BYTES),
+                $result,
+                self::MAX_KEY_BYTES,
+            );
 
             $result[$storedKey] = $policy->isSensitiveKey($name)
                 ? SensitiveDataRedactor::PLACEHOLDER
@@ -213,27 +216,6 @@ final class LogContext
         return strlen($value) > self::MAX_STRING_BYTES
             ? mb_strcut($value, 0, self::MAX_STRING_BYTES - strlen(self::TRUNCATED)) . self::TRUNCATED
             : $value;
-    }
-
-    /**
-     * Returns a key not yet used on the level, keeping earlier entries when a cut or converted key collides.
-     *
-     * @param string $key Bounded key of the entry to store.
-     * @param array<array-key, mixed> $result Entries already stored on the level.
-     *
-     * @return string `$key` when free; otherwise `$key` shortened to fit a ` #2`, ` #3`, ... suffix within
-     * {@see self::MAX_KEY_BYTES} bytes.
-     */
-    private static function uniqueKey(string $key, array $result): string
-    {
-        $candidate = $key;
-
-        for ($suffix = 2; array_key_exists($candidate, $result); $suffix++) {
-            $tag = " #{$suffix}";
-            $candidate = mb_strcut($key, 0, self::MAX_KEY_BYTES - strlen($tag)) . $tag;
-        }
-
-        return $candidate;
     }
 
     /**

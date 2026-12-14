@@ -29,21 +29,13 @@ final readonly class HistorySummary
          * @var list<HistoryStatusBucket>
          */
         public array $statusBuckets,
-        /**
-         * Number of console runs that exited with code `0`.
-         */
-        public int $consoleSucceeded = 0,
-        /**
-         * Number of console runs that exited with a non-zero code.
-         */
-        public int $consoleFailed = 0,
     ) {}
 
     /**
      * Builds the typed summary from the request manifest.
      *
-     * Console runs, stored under {@see Vocabulary::CONSOLE_METHOD}, count toward the total and toward their own exit
-     * outcome, never toward an HTTP status bucket.
+     * Console runs, as {@see Vocabulary::isConsoleRun()} decides, count toward the total but never toward an HTTP
+     * status bucket; a web request sent with the `CONSOLE` method enters the bucket of its status code.
      *
      * @param array<array-key, RequestSummary> $manifest Manifest entries; only the values are read.
      */
@@ -53,21 +45,13 @@ final readonly class HistorySummary
 
         $buckets = ['2xx' => 0, '3xx' => 0, '4xx' => 0, '5xx' => 0];
         $sample = [];
-        $consoleSucceeded = 0;
-        $consoleFailed = 0;
 
         foreach ($manifest as $entry) {
-            $statusCode = $entry->statusCode;
-
-            if ($entry->method === Vocabulary::CONSOLE_METHOD) {
-                if ($statusCode === 0) {
-                    $consoleSucceeded++;
-                } else {
-                    $consoleFailed++;
-                }
-
+            if (Vocabulary::isConsoleRun($entry->method, $entry->url)) {
                 continue;
             }
+
+            $statusCode = $entry->statusCode;
 
             if ($statusCode < 200 || $statusCode >= 600) {
                 continue;
@@ -102,8 +86,6 @@ final readonly class HistorySummary
         return new self(
             totalRequests: $totalRequests,
             statusBuckets: $statusBuckets,
-            consoleSucceeded: $consoleSucceeded,
-            consoleFailed: $consoleFailed,
         );
     }
 }

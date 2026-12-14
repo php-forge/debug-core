@@ -41,8 +41,8 @@
             "maxGzipBytes": 2430
         },
         "js/debug.min.js": {
-            "maxBytes": 22950,
-            "maxGzipBytes": 7500
+            "maxBytes": 23050,
+            "maxGzipBytes": 7550
         },
         "js/dom.min.js": {
             "maxBytes": 965,

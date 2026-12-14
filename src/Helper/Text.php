@@ -6,11 +6,14 @@ namespace PHPForge\Debug\Helper;
 
 use UIAwesome\Html\Helper\Encode;
 
+use function array_key_exists;
 use function is_string;
+use function mb_strcut;
 use function mb_strtolower;
 use function parse_url;
 use function preg_replace;
 use function str_replace;
+use function strlen;
 use function trim;
 
 /**
@@ -71,18 +74,45 @@ final class Text
     }
 
     /**
+     * Returns a key not yet used in an array, so a bounded key that collides with an earlier one keeps both entries.
+     *
+     * A taken key is shortened with {@see mb_strcut()}, never splitting a UTF-8 character, to fit the first free
+     * ` #2`, ` #3`, ... suffix within `$maxBytes` bytes. The array is not modified.
+     *
+     * @param string $key Key of the entry to store, already bounded to `$maxBytes` bytes.
+     * @param array<array-key, mixed> $used Entries already stored, keyed by the keys in use.
+     * @param int $maxBytes Maximum byte length of a key carrying a suffix.
+     *
+     * @return string `$key` when free; otherwise `$key` shortened and followed by the first free suffix.
+     */
+    public static function uniqueKey(string $key, array $used, int $maxBytes): string
+    {
+        $candidate = $key;
+
+        for ($suffix = 2; array_key_exists($candidate, $used); $suffix++) {
+            $tag = " #{$suffix}";
+            $candidate = mb_strcut($key, 0, $maxBytes - strlen($tag)) . $tag;
+        }
+
+        return $candidate;
+    }
+
+    /**
      * Strips the authority from a captured URL for display, retaining its path, non-empty query, and fragment.
      *
-     * Unparsable URLs pass through unchanged. This is a display conversion, not URL validation or HTML escaping;
-     * callers must retain the original diagnostic URL and escape the result at the rendering boundary.
+     * Unparsable URLs and the command line of a console run, as {@see Vocabulary::isConsoleRun()} decides from
+     * `$method`, pass through unchanged. This is a display conversion, not URL validation or HTML escaping; callers
+     * must retain the original diagnostic URL and escape the result at the rendering boundary.
      *
      * @param string $url Captured URL to convert for display.
+     * @param string $method Captured method, so that a console command line such as `app:import --force` is not read
+     * as a URL with an `app:` scheme; `''` treats `$url` as a URL.
      *
-     * @return string Path with its non-empty query and fragment, or the original URL when unparsable.
+     * @return string Path with its non-empty query and fragment, or the original URL when unparsable or a command line.
      */
-    public static function urlToPath(string $url): string
+    public static function urlToPath(string $url, string $method = ''): string
     {
-        $parsed = parse_url($url);
+        $parsed = Vocabulary::isConsoleRun($method, $url) ? false : parse_url($url);
 
         if ($parsed === false) {
             return $url;

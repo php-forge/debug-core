@@ -104,6 +104,40 @@ final class HistoryCellRendererTest extends TestCase
         );
     }
 
+    public function testIsCriticalReadsConsoleExitCodesAndTakesTheHttpVerdictOtherwise(): void
+    {
+        $console = [
+            'method' => 'CONSOLE',
+            'url' => 'php yii migrate/up',
+        ];
+
+        self::assertSame(
+            [
+                false,
+                true,
+                true,
+                false,
+                true,
+                false,
+            ],
+            [
+                HistoryCellRenderer::isCritical(self::row([...$console, 'statusCode' => 0]), true),
+                HistoryCellRenderer::isCritical(self::row([...$console, 'statusCode' => 2]), false),
+                HistoryCellRenderer::isCritical(self::row(['statusCode' => 200]), true),
+                HistoryCellRenderer::isCritical(self::row(['statusCode' => 500]), false),
+                HistoryCellRenderer::isCritical(
+                    self::row(['method' => 'CONSOLE', 'url' => '/site/index', 'statusCode' => 0]),
+                    true,
+                ),
+                HistoryCellRenderer::isCritical(
+                    self::row(['method' => 'CONSOLE', 'url' => '/site/index', 'statusCode' => 2]),
+                    false,
+                ),
+            ],
+            'Console runs must use their exit code; other rows the HTTP verdict.',
+        );
+    }
+
     public function testRenderAjaxCellMapsBoolToYesOrNo(): void
     {
         self::assertSame(
@@ -205,6 +239,21 @@ final class HistoryCellRendererTest extends TestCase
             'Missing peak memory must surface the muted placeholder.',
         );
 
+    }
+
+    public function testRenderMethodCellLeavesAConsoleRunEmptyAndKeepsTheVerbOfAWebRequest(): void
+    {
+        self::assertSame(
+            [
+                '',
+                '<span class="yii-debug-method yii-debug-verb-other">CONSOLE</span>',
+            ],
+            [
+                HistoryCellRenderer::renderMethodCell(self::row(['method' => 'CONSOLE', 'url' => 'php yii'])),
+                HistoryCellRenderer::renderMethodCell(self::row(['method' => 'CONSOLE', 'url' => '/site/index'])),
+            ],
+            'Only a console run must leave the Method cell empty.',
+        );
     }
 
     public function testRenderMethodCellRendersVocabularyColoredText(): void
@@ -376,22 +425,59 @@ final class HistoryCellRendererTest extends TestCase
             <<<HTML
             <span class="yii-debug-badge yii-debug-status-2xx">0</span>
             HTML,
-            HistoryCellRenderer::renderStatusCell(self::row(['method' => 'CONSOLE', 'statusCode' => 0])),
+            HistoryCellRenderer::renderStatusCell(
+                self::row(['method' => 'CONSOLE', 'url' => 'php yii migrate/up', 'statusCode' => 0]),
+            ),
             "A console exit code '0' must read as a success.",
         );
         self::assertSame(
             <<<HTML
             <span class="yii-debug-badge yii-debug-status-5xx">1</span>
             HTML,
-            HistoryCellRenderer::renderStatusCell(self::row(['method' => 'CONSOLE', 'statusCode' => 1])),
+            HistoryCellRenderer::renderStatusCell(
+                self::row(['method' => 'CONSOLE', 'url' => 'php yii migrate/up', 'statusCode' => 1]),
+            ),
             "A console exit code '1' must read as a failure.",
         );
         self::assertSame(
             <<<HTML
             <span class="yii-debug-badge yii-debug-status-5xx">200</span>
             HTML,
-            HistoryCellRenderer::renderStatusCell(self::row(['method' => 'CONSOLE', 'statusCode' => 200])),
+            HistoryCellRenderer::renderStatusCell(
+                self::row(['method' => 'CONSOLE', 'url' => 'php yii migrate/up', 'statusCode' => 200]),
+            ),
             "A console exit code '200' must not read as an HTTP success.",
+        );
+    }
+
+    public function testRenderStatusCellRendersHttpStatusForWebRequestSentWithConsoleMethod(): void
+    {
+        self::assertSame(
+            <<<HTML
+            <span class="yii-debug-badge yii-debug-status-2xx">200</span>
+            HTML,
+            HistoryCellRenderer::renderStatusCell(
+                self::row(['method' => 'CONSOLE', 'url' => 'https://example.test/?_method=1', 'statusCode' => 200]),
+            ),
+            'Absolute URL must keep the HTTP status badge.',
+        );
+        self::assertSame(
+            <<<HTML
+            <span class="yii-debug-badge yii-debug-status-4xx">405</span>
+            HTML,
+            HistoryCellRenderer::renderStatusCell(
+                self::row(['method' => 'CONSOLE', 'url' => '/site/index', 'statusCode' => 405]),
+            ),
+            'Absolute path must keep the HTTP status badge.',
+        );
+        self::assertSame(
+            <<<HTML
+            <span class="yii-debug-badge yii-debug-status-none">–</span>
+            HTML,
+            HistoryCellRenderer::renderStatusCell(
+                self::row(['method' => 'CONSOLE', 'url' => 'https://example.test/', 'statusCode' => 0]),
+            ),
+            'Uncaptured code must render a muted dash, not an exit code.',
         );
     }
 

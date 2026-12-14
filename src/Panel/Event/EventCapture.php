@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace PHPForge\Debug\Panel\Event;
 
 use PHPForge\Debug\Capture\CapturePolicy;
-use PHPForge\Debug\Helper\SensitiveDataRedactor;
+use PHPForge\Debug\Helper\{SensitiveDataRedactor, Text};
 
-use function array_key_exists;
 use function array_slice;
 use function count;
 use function dirname;
@@ -47,7 +46,9 @@ final class EventCapture
         $result = [];
 
         foreach (array_slice($fields, 0, 16, true) as $key => $value) {
-            $result[self::uniqueKey(mb_strcut($key, 0, self::MAX_KEY_BYTES), $result)] = self::text(
+            $storedKey = Text::uniqueKey(mb_strcut($key, 0, self::MAX_KEY_BYTES), $result, self::MAX_KEY_BYTES);
+
+            $result[$storedKey] = self::text(
                 $policy->isSensitiveKey($key) ? SensitiveDataRedactor::PLACEHOLDER : $policy->redactText($value),
             );
         }
@@ -106,26 +107,5 @@ final class EventCapture
         $value = $prefix === false ? $value : $prefix;
 
         return strlen($value) > 2048 ? mb_strcut($value, 0, 2036) . ' [truncated]' : $value;
-    }
-
-    /**
-     * Returns a key not yet used by the context, keeping earlier fields when a cut key collides.
-     *
-     * @param string $key Bounded key of the field to store.
-     * @param array<string, string> $result Fields already stored.
-     *
-     * @return string `$key` when free; otherwise `$key` shortened to fit a ` #2`, ` #3`, ... suffix within
-     * {@see self::MAX_KEY_BYTES} bytes.
-     */
-    private static function uniqueKey(string $key, array $result): string
-    {
-        $candidate = $key;
-
-        for ($suffix = 2; array_key_exists($candidate, $result); $suffix++) {
-            $tag = " #{$suffix}";
-            $candidate = mb_strcut($key, 0, self::MAX_KEY_BYTES - strlen($tag)) . $tag;
-        }
-
-        return $candidate;
     }
 }

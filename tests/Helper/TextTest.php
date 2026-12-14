@@ -64,6 +64,67 @@ final class TextTest extends TestCase
         );
     }
 
+    public function testUniqueKeyReturnsAFreeKeyUnchanged(): void
+    {
+        self::assertSame(
+            'user',
+            Text::uniqueKey('user', ['id' => 1, 'User' => 2], 8),
+            'Free key must be kept as given.',
+        );
+    }
+
+    public function testUniqueKeyShortensATakenKeyToFitTheFirstFreeSuffix(): void
+    {
+        self::assertSame(
+            [
+                'abcde #2',
+                'abcde #3',
+                'abcd #10',
+                'λλ #2',
+            ],
+            [
+                Text::uniqueKey('abcdefgh', ['abcdefgh' => 1], 8),
+                Text::uniqueKey('abcdefgh', ['abcdefgh' => 1, 'abcde #2' => 2], 8),
+                Text::uniqueKey(
+                    'abcdefgh',
+                    [
+                        'abcdefgh' => 1,
+                        'abcde #2' => 2,
+                        'abcde #3' => 3,
+                        'abcde #4' => 4,
+                        'abcde #5' => 5,
+                        'abcde #6' => 6,
+                        'abcde #7' => 7,
+                        'abcde #8' => 8,
+                        'abcde #9' => 9,
+                    ],
+                    8,
+                ),
+                Text::uniqueKey('λλλλ', ['λλλλ' => 1], 8),
+            ],
+            'Suffix must fit the byte limit without splitting a character.',
+        );
+    }
+
+    public function testUrlToPathKeepsTheCommandLineOfAConsoleRun(): void
+    {
+        self::assertSame(
+            [
+                'app:import --force',
+                'yii app:import --force',
+                'php yii migrate/up',
+                '/orders?page=2',
+            ],
+            [
+                Text::urlToPath('app:import --force', 'CONSOLE'),
+                Text::urlToPath('yii app:import --force', 'CONSOLE'),
+                Text::urlToPath('php yii migrate/up', 'CONSOLE'),
+                Text::urlToPath('https://example.test/orders?page=2', 'CONSOLE'),
+            ],
+            'Command line must stay verbatim; a URL must keep its path only.',
+        );
+    }
+
     #[DataProviderExternal(UrlPathProvider::class, 'paths')]
     public function testUrlToPathPreservesCapturedDisplay(string $url, string $expected): void
     {
