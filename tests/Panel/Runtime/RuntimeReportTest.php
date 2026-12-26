@@ -204,7 +204,7 @@ final class RuntimeReportTest extends TestCase
                     'Peers' => [
                         'columns' => ['PID'],
                         'rows' => []],
-                    ],
+                ],
                 'later' => 'ignored',
             ],
         );
