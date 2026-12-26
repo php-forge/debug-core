@@ -39,6 +39,7 @@ function fullPayload(overrides) {
       {
         configUrl: "/debug/config",
         iconBaseUrl: "/assets/icons/",
+        indexUrl: "/debug",
         items: [
           null,
           {
@@ -114,7 +115,7 @@ test("a toolbar rendered before it is connected detects its own theme", () => {
   assert.equal(element.theme, null, "No theme may be pinned yet.");
   assert.equal(
     element.shadowRoot.querySelector(".brand-link-yii").getAttribute("href"),
-    "http://localhost:3000/debug/config?yii_debug_theme=light",
+    "http://localhost:3000/debug?yii_debug_theme=light",
     "Links must be stamped with the detected theme.",
   );
 });
@@ -325,7 +326,7 @@ test("the logo falls back to the payload fallback and then to the brand mark", (
   mark.remove();
 });
 
-test("the brand links to the configuration page and to phpinfo", () => {
+test("the brand chips link to History and to phpinfo", () => {
   expanded();
 
   var element = renderToolbar(fullPayload());
@@ -334,13 +335,18 @@ test("the brand links to the configuration page and to phpinfo", () => {
 
   assert.equal(
     yii.getAttribute("data-debug-url"),
-    "http://localhost:3000/debug/config?yii_debug_theme=light",
-    "Configuration link must carry the stamped theme.",
+    "http://localhost:3000/debug?yii_debug_theme=light",
+    "History link must carry the stamped theme.",
   );
   assert.equal(
     php.getAttribute("href"),
     "http://localhost:3000/debug/phpinfo?yii_debug_theme=light",
     "phpinfo link must carry the stamped theme.",
+  );
+  assert.match(
+    php.querySelector(".panel-icon-php").getAttribute("style"),
+    /mask-image:url\(data:image/,
+    "The PHP chip must keep its icon.",
   );
   assert.equal(
     element.shadowRoot.querySelectorAll(".brand > .brand-link:only-child")
@@ -352,22 +358,11 @@ test("the brand links to the configuration page and to phpinfo", () => {
   element.remove();
 });
 
-test("the brand falls back to the index URL and drops the PHP chip", () => {
+test("the brand drops the PHP chip without a PHP version", () => {
   expanded();
 
-  var element = renderToolbar(
-    fullPayload({
-      configUrl: undefined,
-      indexUrl: "/debug",
-      phpVersion: undefined,
-    }),
-  );
+  var element = renderToolbar(fullPayload({ phpVersion: undefined }));
 
-  assert.equal(
-    element.shadowRoot.querySelector(".brand-link-yii").getAttribute("href"),
-    "http://localhost:3000/debug?yii_debug_theme=light",
-    "Index URL must back the configuration link.",
-  );
   assert.equal(
     element.shadowRoot.querySelector(".brand-link-php"),
     null,
@@ -386,7 +381,7 @@ test("the brand renders statically when no destination is available", () => {
   expanded();
 
   var element = renderToolbar(
-    fullPayload({ configUrl: undefined, phpInfoUrl: undefined }),
+    fullPayload({ indexUrl: undefined, phpInfoUrl: undefined }),
   );
 
   assert.equal(

@@ -101,10 +101,9 @@ export function renderCollapsedOpener(view) {
 
 /** Renders the Yii chip and, when the payload carries the PHP version, the PHP chip after it. */
 export function renderBrand(view) {
-  var configUrl = view.data.configUrl || view.data.indexUrl;
   var yiiLink = renderYiiBrand(
     view.data.yiiVersion,
-    configUrl ? view.withTheme(configUrl) : null,
+    view.data.indexUrl ? view.withTheme(view.data.indexUrl) : null,
     renderLogo(view),
     escapeHtml,
   );

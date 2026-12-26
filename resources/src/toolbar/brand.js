@@ -1,14 +1,12 @@
-export function renderYiiBrand(version, configUrl, logoHtml, escapeHtml) {
+export function renderYiiBrand(version, indexUrl, logoHtml, escapeHtml) {
   var content =
     logoHtml +
     (version
       ? '<span class="brand-version">' + escapeHtml(version) + "</span>"
       : "");
-  var title = version
-    ? "Yii " + version + " — open configuration"
-    : "Open configuration";
+  var title = version ? "Yii " + version + " — open History" : "Open History";
 
-  if (!configUrl) {
+  if (!indexUrl) {
     return (
       '<span class="brand-link brand-link-yii brand-static" title="' +
       escapeHtml(title) +
@@ -18,7 +16,7 @@ export function renderYiiBrand(version, configUrl, logoHtml, escapeHtml) {
     );
   }
 
-  var url = escapeHtml(configUrl);
+  var url = escapeHtml(indexUrl);
 
   return (
     '<a class="brand-link brand-link-yii" href="' +
