@@ -67,6 +67,11 @@ enum PanelIcon: string
     case ROUTER = 'router';
 
     /**
+     * Icon key for the Runtime panel.
+     */
+    case RUNTIME = 'runtime';
+
+    /**
      * Icon key for the Timeline panel.
      */
     case TIMELINE = 'timeline';

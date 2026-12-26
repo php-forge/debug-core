@@ -29,6 +29,7 @@ final class PanelIconTest extends TestCase
             'QUEUE' => 'queue',
             'REQUEST' => 'request',
             'ROUTER' => 'router',
+            'RUNTIME' => 'runtime',
             'TIMELINE' => 'timeline',
             'USER' => 'user',
         ];

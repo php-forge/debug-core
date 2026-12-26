@@ -65,6 +65,7 @@ test("builtinIconUrl provides self-contained shared toolbar icons", () => {
     "queue",
     "request",
     "router",
+    "runtime",
     "security",
     "sun",
     "timeline",
@@ -576,17 +577,17 @@ test("toolbar drawer keyboard resizing follows its anchored edge", () => {
   assert.equal(toolbarDrawerHeightForKey("bottom", "PageUp", 300, 800), null);
 });
 
-test("renderYiiBrand links available configuration", () => {
+test("renderYiiBrand links available History", () => {
   assert.equal(
-    renderYiiBrand("3.0", "/debug/config", "<logo></logo>", String),
-    '<a class="brand-link brand-link-yii" href="/debug/config" data-debug-url="/debug/config" title="Yii 3.0 — open configuration"><logo></logo><span class="brand-version">3.0</span></a>',
+    renderYiiBrand("3.0", "/debug", "<logo></logo>", String),
+    '<a class="brand-link brand-link-yii" href="/debug" data-debug-url="/debug" title="Yii 3.0 — open History"><logo></logo><span class="brand-version">3.0</span></a>',
   );
 });
 
-test("renderYiiBrand renders unavailable configuration as static content", () => {
+test("renderYiiBrand renders unavailable History as static content", () => {
   assert.equal(
     renderYiiBrand(null, null, "<logo></logo>", String),
-    '<span class="brand-link brand-link-yii brand-static" title="Open configuration"><logo></logo></span>',
+    '<span class="brand-link brand-link-yii brand-static" title="Open History"><logo></logo></span>',
   );
 });
 

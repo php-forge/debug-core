@@ -290,7 +290,7 @@
   /**
    * Brand strip pinned at the top of the panel page. Replaces the legacy
    * mini-toolbar — keeps only info that the sidebar does NOT show: Yii + PHP
-   * versions and peak memory. No status/route/db chips here (those duplicate
+   * versions, the runtime and peak memory. No status/route/db chips here (those duplicate
    * the sidebar HISTORY card and the panel hero).
    */
   .yii-debug-brand-bar {
@@ -350,7 +350,8 @@
     height: 22px;
     flex: none;
 
-    svg {
+    svg,
+    img {
       width: 100%;
       height: 100%;
     }
@@ -362,6 +363,10 @@
     svg {
       fill: var(--yii-debug-panel-muted);
     }
+  }
+
+  .yii-debug-brand-chip-runtime svg {
+    color: var(--yii-debug-panel-muted);
   }
 
   .yii-debug-brand-label {
@@ -384,55 +389,34 @@
    * Configuration chip — sits between the Memory and the Theme toggle. It's
    * promoted to the brand bar because the panel surfaces global concerns
    * (app config, php.ini, framework version), not request-scoped data.
-   * Mirrors the theme chip's interactive treatment so the row reads as a
-   * pair of "global controls".
    */
   .yii-debug-brand-chip-config {
     border: var(--yii-debug-border);
     background: var(--yii-debug-panel-surface-muted);
     color: var(--yii-debug-panel-muted);
-    text-decoration: none;
-    transition:
-      transform 140ms ease,
-      border-color 140ms ease,
-      color 140ms ease,
-      background-color 140ms ease;
 
     .yii-debug-brand-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
       width: 14px;
       height: 14px;
-      transition: transform 240ms ease;
-    }
-
-    .yii-debug-brand-icon svg {
-      width: 100%;
-      height: 100%;
-    }
-
-    &:hover,
-    &:focus-visible {
-      border-color: color-mix(
-        in srgb,
-        var(--yii-debug-panel-primary),
-        transparent 50%
-      );
-      color: var(--yii-debug-panel-primary-strong);
-      transform: translateY(-1px);
-      text-decoration: none;
-    }
-
-    &:hover .yii-debug-brand-icon,
-    &:focus-visible .yii-debug-brand-icon {
-      transform: rotate(45deg);
     }
 
     &.is-disabled {
       opacity: 0.5;
       cursor: default;
       pointer-events: none;
+    }
+  }
+
+  /** The one mark of every chip whose page is open: Yii, PHP, runtime and Config. */
+  .yii-debug-brand-chip.is-active {
+    border-color: transparent;
+    background: var(--yii-debug-primary-bg);
+    color: var(--yii-debug-on-primary);
+
+    span,
+    svg {
+      color: inherit;
+      fill: currentcolor;
     }
   }
 
@@ -485,17 +469,9 @@
     }
 
     .yii-debug-brand-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
       width: 16px;
       height: 16px;
       transition: transform 240ms ease;
-    }
-
-    .yii-debug-brand-icon svg {
-      width: 100%;
-      height: 100%;
     }
 
     &:hover .yii-debug-brand-icon {
@@ -3909,14 +3885,15 @@
 
   /*
    * Fact strip: label and value pairs spread across the full width, one hairline
-   * apart. The 1px grid gap exposes the container colour as the rule, so the
-   * separators survive the wrap to a second row on narrow viewports.
+   * apart. The 1px gap exposes the container colour as the rule, so the
+   * separators survive the wrap to a second row, whose cells grow to fill it:
+   * an empty cell would show that colour as a block.
    */
   .yii-debug-fact-strip {
-    display: grid;
+    display: flex;
+    flex-wrap: wrap;
     overflow: hidden;
     margin: 0;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
     border: var(--yii-debug-border);
     border-radius: var(--yii-debug-radius-md);
     background: var(--yii-debug-panel-border);
@@ -3924,6 +3901,7 @@
   }
 
   .yii-debug-fact {
+    flex: 1 1 170px;
     min-width: 0;
     padding: var(--yii-debug-space-3) var(--yii-debug-space-4);
     background: var(--yii-debug-panel-surface-muted);
@@ -4070,16 +4048,18 @@
     letter-spacing: 0.02em;
   }
 
+  /* Same hairlines and growing last row as the fact strip. */
   .yii-debug-hero-metrics {
-    display: grid;
+    display: flex;
+    flex-wrap: wrap;
     margin: 0;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
     border-top: var(--yii-debug-border);
     background: var(--yii-debug-panel-border);
     gap: 1px;
   }
 
   .yii-debug-hero-metric {
+    flex: 1 1 160px;
     min-width: 0;
     padding: var(--yii-debug-space-3) var(--yii-debug-space-4);
     background: var(--yii-debug-panel-surface-muted);
@@ -4485,6 +4465,7 @@
 
   .yii-debug-entity-column .yii-debug-fact {
     display: grid;
+    flex: none;
     grid-template-columns: 56px 1fr;
     align-items: baseline;
     gap: 8px;

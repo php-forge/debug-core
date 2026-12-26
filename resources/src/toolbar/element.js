@@ -32,6 +32,12 @@ import { normalizeToolbarUrl } from "./url.js";
 import toolbarStyles from "./toolbar-shadow.css?inline";
 
 /**
+ * Built-in panels that follow the brand chips in this order, ahead of the strip that
+ * scrolls the others.
+ */
+var pinnedPanelIds = ["runtime", "profiling"];
+
+/**
  * The `<yii-debug-toolbar>` custom element.
  *
  * The element owns the view state the adapter payload renders from, the shadow
@@ -236,16 +242,20 @@ YiiDebugToolbar.prototype.render = function () {
   }
 
   var view = createToolbarView(this);
-  var profilingPanel = (this.data.items || []).find(function (p) {
-    return p && p.id === "profiling";
+  var items = this.data.items || [];
+  var pinnedChips = pinnedPanelIds.map(function (id) {
+    var panel = items.find(function (p) {
+      return p && p.id === id;
+    });
+
+    return panel ? renderPanel(view, panel) : "";
   });
-  var profilingChip = profilingPanel ? renderPanel(view, profilingPanel) : "";
-  var split = splitToolbarPanels(this.data.items, ["profiling"]);
+  var split = splitToolbarPanels(items, pinnedPanelIds);
 
   this.toolbarRoot.className = classes.join(" ");
   this.barRoot.innerHTML = this.expanded
     ? renderBrand(view) +
-      profilingChip +
+      pinnedChips.join("") +
       renderPanels(view, split.inline) +
       renderAjaxMenu(view) +
       renderExtensions(view, split.extensions) +

@@ -4,8 +4,9 @@ export function updateHistoryCapture(root, snapshot, locationValue) {
     return;
   }
 
+  // The runtime chip names the newest capture, so it keeps linking to that one.
   var links = root.querySelectorAll(
-    ".yii-debug-nav-link[href], a.yii-debug-brand-chip-config[href]",
+    ".yii-debug-nav-link[href], a.yii-debug-brand-chip[href]:not(.yii-debug-brand-chip-runtime)",
   );
 
   for (var i = 0; i < links.length; i++) {

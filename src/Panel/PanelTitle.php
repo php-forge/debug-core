@@ -110,6 +110,11 @@ enum PanelTitle: string
     case ROUTER = 'Router';
 
     /**
+     * Runtime panel name and detail heading.
+     */
+    case RUNTIME = 'Runtime';
+
+    /**
      * Timeline panel name and profiling section heading.
      */
     case TIMELINE = 'Timeline';

@@ -96,7 +96,7 @@
   box-sizing: border-box;
 }
 
-/* Brand chip — the Yii wordmark anchors the cluster. */
+/* Brand chips — the Yii and PHP versions anchor the cluster. */
 .brand {
   flex: none;
   min-height: var(--yii-debug-control-min-size);
@@ -182,14 +182,6 @@
 .brand-static:hover {
   background: transparent;
   cursor: default;
-}
-
-.brand-divider {
-  display: inline-block;
-  width: 1px;
-  height: 18px;
-  margin: 0 4px;
-  background: var(--yii-debug-panel-border-strong);
 }
 
 .brand-version {
