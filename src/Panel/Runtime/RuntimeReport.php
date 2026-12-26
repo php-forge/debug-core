@@ -20,6 +20,7 @@ use function is_bool;
 use function is_scalar;
 use function max;
 use function sprintf;
+use function strlen;
 
 /**
  * Collects what the application and its runtime integration report about the process serving the request.
@@ -49,6 +50,7 @@ use function sprintf;
  * [
  *     'name' => 'RoadRunner',                    // string: display name of the runtime
  *     'version' => '2026.1.0',                   // string: server version
+ *     'logo' => '<svg ...>...</svg>',            // string: SVG document of at most 16 KiB
  *     'worker' => true,                          // bool: overrides the detected mode
  *     'sections' => [                            // title => label => scalar|null
  *         'Limits' => ['Maximum jobs' => 1000],
@@ -61,6 +63,11 @@ use function sprintf;
  */
 final class RuntimeReport
 {
+    /**
+     * Largest logo accepted, in bytes, because every capture stores its own copy.
+     */
+    private const int LOGO_LIMIT = 16_384;
+
     /**
      * Worker statistics copied to the capture, with the types each one accepts.
      *
@@ -77,6 +84,10 @@ final class RuntimeReport
         'resetters' => ['int'],
     ];
 
+    /**
+     * Contributed SVG document of the logo, or `''` when none was contributed.
+     */
+    private string $logo = '';
     /**
      * Contributed display name of the runtime, or `''` when none was contributed.
      */
@@ -124,6 +135,14 @@ final class RuntimeReport
 
         $this->name = Coerce::string($this->accept($source, $facts, 'name', ['string']), $this->name);
         $this->version = Coerce::string($this->accept($source, $facts, 'version', ['string']), $this->version);
+
+        $logo = Coerce::string($this->accept($source, $facts, 'logo', ['string']), $this->logo);
+
+        if (strlen($logo) > self::LOGO_LIMIT) {
+            $this->reject($source, 'logo', RuntimeMessage::EXPECTED_LOGO->value, $logo);
+        } else {
+            $this->logo = $logo;
+        }
 
         $worker = $this->accept($source, $facts, 'worker', ['bool']);
 
@@ -192,6 +211,7 @@ final class RuntimeReport
      * @return array{
      *   name: string,
      *   version: string,
+     *   logo: string,
      *   worker: bool,
      *   stats: array<string, mixed>,
      *   sections: array<array-key, array<array-key, mixed>>,
@@ -206,6 +226,7 @@ final class RuntimeReport
         return [
             'name' => $this->name,
             'version' => $this->version,
+            'logo' => $this->logo,
             'worker' => $worker,
             'stats' => $worker ? $this->stats : [],
             'sections' => $this->sections,

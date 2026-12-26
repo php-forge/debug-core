@@ -163,7 +163,46 @@ test("the collapsed opener falls back to the default product name", () => {
   element.remove();
 });
 
-test("an expanded toolbar renders brand, profiling chip, strip, AJAX menu and controls", () => {
+test("the runtime chip follows the brand chips, ahead of the profiling chip", () => {
+  expanded();
+
+  var element = renderToolbar(
+    toolbarPayload({
+      phpVersion: "8.5.14",
+      items: [
+        { id: "request", title: "Request", items: [{ value: "200" }] },
+        { id: "profiling", title: "", items: [{ value: "42 ms" }] },
+        { id: "asset", title: "Asset Bundles", items: [{ value: "3" }] },
+        {
+          id: "runtime",
+          title: "Runtime",
+          url: "/debug/view?panel=runtime",
+          items: [{ value: "Rapira" }],
+        },
+      ],
+    }),
+  );
+  var bar = element.shadowRoot.querySelector(".bar");
+
+  assert.deepEqual(
+    Array.from(bar.children, (node) => node.getAttribute("title")).slice(2, 4),
+    ["Runtime", "profiling"],
+    "Order after the brand chips: runtime, profiling.",
+  );
+  assert.deepEqual(
+    Array.from(bar.querySelectorAll(".panels > .panel"), (node) =>
+      node.getAttribute("title"),
+    ),
+    ["Request", "Asset Bundles"],
+    "A pinned chip must not repeat in the strip.",
+  );
+  assert.ok(
+    bar.children[2].getAttribute("data-debug-url").includes("panel=runtime"),
+    "The chip must open the Runtime panel.",
+  );
+});
+
+test("an expanded toolbar renders both brand chips, profiling chip, strip, AJAX menu and controls", () => {
   expanded();
 
   var element = renderToolbar(fullPayload());
@@ -177,8 +216,13 @@ test("an expanded toolbar renders brand, profiling chip, strip, AJAX menu and co
 
   assert.deepEqual(
     order,
-    ["brand", "panel", "panels", "ajax", "controls"],
-    "Bar order: brand, profiling chip, strip, AJAX menu, controls.",
+    ["brand", "brand", "panel", "panels", "ajax", "controls"],
+    "Bar order: Yii, PHP, profiling chip, strip, AJAX menu, controls.",
+  );
+  assert.equal(
+    root.querySelector(".bar").childNodes.length,
+    order.length,
+    "A missing pinned panel must leave nothing in the bar.",
   );
   assert.equal(
     root.querySelector(".toolbar").className,
@@ -299,15 +343,16 @@ test("the brand links to the configuration page and to phpinfo", () => {
     "phpinfo link must carry the stamped theme.",
   );
   assert.equal(
-    element.shadowRoot.querySelectorAll(".brand-divider").length,
-    1,
-    "Divider must separate the two brand links.",
+    element.shadowRoot.querySelectorAll(".brand > .brand-link:only-child")
+      .length,
+    2,
+    "Each version must have its own chip.",
   );
 
   element.remove();
 });
 
-test("the brand falls back to the index URL and drops the PHP half", () => {
+test("the brand falls back to the index URL and drops the PHP chip", () => {
   expanded();
 
   var element = renderToolbar(
@@ -326,12 +371,12 @@ test("the brand falls back to the index URL and drops the PHP half", () => {
   assert.equal(
     element.shadowRoot.querySelector(".brand-link-php"),
     null,
-    "Without a PHP version the PHP half must be absent.",
+    "Without a PHP version the PHP link must be absent.",
   );
   assert.equal(
-    element.shadowRoot.querySelector(".brand-divider"),
-    null,
-    "Divider must be absent with a single brand link.",
+    element.shadowRoot.querySelectorAll(".brand").length,
+    1,
+    "Without a PHP version no empty chip may remain.",
   );
 
   element.remove();
@@ -347,7 +392,7 @@ test("the brand renders statically when no destination is available", () => {
   assert.equal(
     element.shadowRoot.querySelectorAll(".brand-static").length,
     2,
-    "Both brand halves must be static.",
+    "Both brand chips must be static.",
   );
 
   element.remove();

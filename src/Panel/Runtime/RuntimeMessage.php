@@ -50,6 +50,11 @@ enum RuntimeMessage: string
     case EXPECTED = '`%s` ignored: expected %s, got %s.';
 
     /**
+     * Expected type named when a contributed logo is too large.
+     */
+    case EXPECTED_LOGO = 'an SVG document of at most 16 KiB';
+
+    /**
      * Expected type named when a contributed table is malformed.
      */
     case EXPECTED_TABLE = 'text columns and scalar rows of the same width';

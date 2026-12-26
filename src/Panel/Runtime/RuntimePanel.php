@@ -170,9 +170,11 @@ final class RuntimePanel extends Panel
             PanelView::readout(
                 RuntimeMessage::PHP->value,
                 self::text($php['version'] ?? null),
-                ($php['zts'] ?? null) === true
-                    ? RuntimeMessage::CAPTION_ZTS->value
-                    : RuntimeMessage::CAPTION_NTS->value,
+                match ($php['zts'] ?? null) {
+                    true => RuntimeMessage::CAPTION_ZTS->value,
+                    false => RuntimeMessage::CAPTION_NTS->value,
+                    default => '',
+                },
             ),
             PanelView::readout(
                 RuntimeMessage::MEMORY_PEAK->value,

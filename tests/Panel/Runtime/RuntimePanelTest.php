@@ -216,7 +216,7 @@ final class RuntimePanelTest extends TestCase
                 ],
                 [
                     '—',
-                    'non-thread-safe build',
+                    '',
                 ],
                 [
                     '—',

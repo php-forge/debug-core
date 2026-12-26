@@ -23,7 +23,7 @@ final readonly class SidebarView
          */
         public SidebarSnapshot|null $snapshot,
         /**
-         * Panel navigation entries in display order (History first, then panels except config).
+         * Panel navigation entries in display order (History first, then the panels the host lists).
          *
          * @var list<SidebarNavItem>
          */

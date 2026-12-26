@@ -7,6 +7,7 @@ namespace PHPForge\Debug\Panel\Runtime;
 use PHPForge\Debug\Helper\Coerce;
 use PHPForge\Debug\Storage\{ArrayPayloadSnapshot, PanelSnapshot};
 
+use function base64_encode;
 use function explode;
 use function is_array;
 use function is_int;
@@ -18,7 +19,7 @@ use function is_int;
  * - `php`: `version`, `sapi`, `zts`, `pid`, `memoryUsage`, `memoryPeak`, `memoryLimit`, `opcache`, `jit`, `preload`.
  * - `server`: `software`, `protocol`, `secure`.
  * - `environment`: allowed environment variables, `null` for an unset one.
- * - `name`, `version`, `worker`, `stats`, `sections`, `tables`, `problems`: as returned by
+ * - `name`, `version`, `logo`, `worker`, `stats`, `sections`, `tables`, `problems`: as returned by
  *   {@see RuntimeReport::data()}.
  */
 final readonly class RuntimeSnapshot implements PanelSnapshot
@@ -59,6 +60,23 @@ final readonly class RuntimeSnapshot implements PanelSnapshot
     }
 
     /**
+     * Returns the logo of the runtime as the source of an image element.
+     *
+     * The contributed SVG is third-party markup, so never write it to a page: a browser that loads it as an image runs
+     * no script in it and requests no other resource.
+     *
+     * @return string|null `data:` URI of the logo, or `null` when none was contributed.
+     */
+    public function logo(): string|null
+    {
+        $svg = Coerce::string($this->values()['logo'] ?? null);
+
+        return $svg === ''
+            ? null
+            : 'data:image/svg+xml;base64,' . base64_encode($svg);
+    }
+
+    /**
      * Returns the display name of the runtime.
      *
      * @return string Contributed name, else the name of a server API shipped with PHP, else the product the server
@@ -89,7 +107,9 @@ final readonly class RuntimeSnapshot implements PanelSnapshot
     {
         $requests = $this->slice('stats')['requests'] ?? null;
 
-        return is_int($requests) ? $requests : null;
+        return $this->isWorker() && is_int($requests)
+            ? $requests
+            : null;
     }
 
     /**
@@ -103,7 +123,19 @@ final readonly class RuntimeSnapshot implements PanelSnapshot
     {
         $slice = $this->values()[$key] ?? null;
 
-        return is_array($slice) ? $slice : [];
+        return is_array($slice)
+            ? $slice
+            : [];
+    }
+
+    /**
+     * Returns the contributed version of the server.
+     *
+     * @return string Server version, or `''` when none was contributed.
+     */
+    public function version(): string
+    {
+        return Coerce::string($this->values()['version'] ?? null);
     }
 
     /**

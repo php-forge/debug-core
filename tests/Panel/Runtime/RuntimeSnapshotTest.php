@@ -10,7 +10,8 @@ use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use PHPUnit\Framework\TestCase;
 
 /**
- * Unit tests for {@see RuntimeSnapshot} covering the runtime name, the mode, and the handled-request count.
+ * Unit tests for {@see RuntimeSnapshot} covering the runtime name, version, logo, and mode, and the
+ * handled-request count.
  *
  * {@see RuntimeProvider} for test case data providers.
  */
@@ -54,6 +55,39 @@ final class RuntimeSnapshotTest extends TestCase
         );
     }
 
+    public function testReadsTheVersionAndTheLogo(): void
+    {
+        $empty = RuntimeSnapshot::capture([]);
+
+        self::assertSame(
+            [
+                '',
+                null,
+            ],
+            [
+                $empty->version(),
+                $empty->logo(),
+            ],
+            'Missing values must not read as a version or an image.',
+        );
+
+        $svg = '<svg><script>alert("1")</script></svg>';
+
+        $captured = RuntimeSnapshot::capture(['version' => '1.2', 'logo' => $svg]);
+
+        self::assertSame(
+            [
+                '1.2',
+                'data:image/svg+xml;base64,' . base64_encode($svg),
+            ],
+            [
+                $captured->version(),
+                $captured->logo(),
+            ],
+            'The logo must leave the snapshot as an image source only.',
+        );
+    }
+
     public function testReportsNoWorkerAndNoCountWhenNoneWasCaptured(): void
     {
         $empty = RuntimeSnapshot::capture(['stats' => 'invalid']);
@@ -65,6 +99,13 @@ final class RuntimeSnapshotTest extends TestCase
         self::assertNull(
             $empty->requests(),
             'A missing count must not read as zero.',
+        );
+
+        $classic = RuntimeSnapshot::capture(['worker' => false, 'stats' => ['requests' => 42]]);
+
+        self::assertNull(
+            $classic->requests(),
+            'A classic runtime must report no request count, whatever its payload holds.',
         );
     }
 }

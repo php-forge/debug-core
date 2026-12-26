@@ -18,6 +18,10 @@ final class RuntimeProvider
     {
         $table = 'text columns and scalar rows of the same width';
 
+        yield 'logo' => [
+            ['logo' => 7],
+            '`logo` ignored: expected string, got int.',
+        ];
         yield 'name' => [
             ['name' => 7],
             '`name` ignored: expected string, got int.',

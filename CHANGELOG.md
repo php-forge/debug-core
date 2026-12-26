@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.2.1 Under development
 
-- feat: add the Runtime panel snapshot, presenter and icon, with a report validating worker statistics and runtime facts.
+- feat: add the Runtime panel, opened from a header chip and a pinned toolbar chip; the header PHP chip links to the PHP configuration.
 
 ## 0.2.0 December 14, 2026
 

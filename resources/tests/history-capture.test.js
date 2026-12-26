@@ -32,6 +32,7 @@ function shell() {
       link("/debug/view?tag=latest&panel=event&yii_debug_theme=dark"),
       link("/debug/view?tag=latest&panel=log"),
       link("/debug/view?tag=latest&panel=config"),
+      link("/debug/view?tag=latest&panel=runtime"),
       link("/debug"),
       link("https://external.test/?tag=latest"),
     ],
@@ -64,15 +65,15 @@ test("cursor updates every capture link and memory without changing History or e
     "https://example.test/debug",
   );
 
-  for (var item of root.links.slice(0, 4)) {
+  for (var item of root.links.slice(0, 5)) {
     assert.equal(
       new URL(item.href, "https://example.test").searchParams.get("tag"),
       "older",
     );
   }
   assert.ok(root.links[1].href.includes("panel=event&yii_debug_theme=dark"));
-  assert.equal(root.links[4].href, "/debug");
-  assert.equal(root.links[5].href, "https://external.test/?tag=latest");
+  assert.equal(root.links[5].href, "/debug");
+  assert.equal(root.links[6].href, "https://external.test/?tag=latest");
   assert.equal(root.header.chip.children[1].textContent, "6.00 MB");
   assert.equal(root.header.chip.children[0].textContent, "Memory");
 

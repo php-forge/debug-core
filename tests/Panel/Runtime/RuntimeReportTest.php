@@ -27,6 +27,7 @@ final class RuntimeReportTest extends TestCase
         $empty = [
             'name' => '',
             'version' => '',
+            'logo' => '',
             'worker' => true,
             'stats' => [],
             'sections' => [],
@@ -166,6 +167,7 @@ final class RuntimeReportTest extends TestCase
             [
                 'name' => '',
                 'version' => '',
+                'logo' => '',
                 'worker' => false,
                 'stats' => [],
                 'sections' => [],
@@ -318,6 +320,34 @@ final class RuntimeReportTest extends TestCase
                 $data['sections'],
             ],
             'A key the later provider omits must keep its earlier value.',
+        );
+    }
+
+    public function testLogoIsKeptUpToTheSizeLimit(): void
+    {
+        $report = self::report();
+
+        $largest = str_repeat('a', 16_384);
+
+        $report->addFacts('first', static fn(): array => ['logo' => $largest]);
+        $report->addFacts('second', static fn(): array => ['logo' => "{$largest}a", 'version' => '1.2']);
+
+        $data = $report->data(false);
+
+        self::assertSame(
+            [$largest, '1.2'],
+            [$data['logo'], $data['version']],
+            'A rejected logo must keep the earlier one and the other facts.',
+        );
+        self::assertSame(
+            [
+                [
+                    'source' => 'second',
+                    'message' => '`logo` ignored: expected an SVG document of at most 16 KiB, got string.',
+                ],
+            ],
+            $data['problems'],
+            'Only the larger logo must be reported.',
         );
     }
 

@@ -99,6 +99,7 @@ export function renderCollapsedOpener(view) {
   );
 }
 
+/** Renders the Yii chip and, when the payload carries the PHP version, the PHP chip after it. */
 export function renderBrand(view) {
   var configUrl = view.data.configUrl || view.data.indexUrl;
   var yiiLink = renderYiiBrand(
@@ -108,21 +109,20 @@ export function renderBrand(view) {
     escapeHtml,
   );
 
-  var phpLink = "";
-  if (view.data.phpVersion) {
-    phpLink = renderPhpBrand(
-      view.data.phpVersion,
-      view.data.phpInfoUrl ? view.withTheme(view.data.phpInfoUrl) : null,
-      iconHtml(view, "php-alt", "panel-icon panel-icon-php"),
-      escapeHtml,
-    );
+  var yiiChip = '<div class="brand">' + yiiLink + "</div>";
+
+  if (!view.data.phpVersion) {
+    return yiiChip;
   }
 
-  var divider = phpLink
-    ? '<span class="brand-divider" aria-hidden="true"></span>'
-    : "";
+  var phpLink = renderPhpBrand(
+    view.data.phpVersion,
+    view.data.phpInfoUrl ? view.withTheme(view.data.phpInfoUrl) : null,
+    iconHtml(view, "php-alt", "panel-icon panel-icon-php"),
+    escapeHtml,
+  );
 
-  return '<div class="brand">' + yiiLink + divider + phpLink + "</div>";
+  return yiiChip + '<div class="brand">' + phpLink + "</div>";
 }
 
 /*

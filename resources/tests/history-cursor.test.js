@@ -228,8 +228,7 @@ globalThis.document = {
       return rows;
     }
     if (
-      selector ===
-      ".yii-debug-nav-link[href], a.yii-debug-brand-chip-config[href]"
+      selector === ".yii-debug-nav-link[href], a.yii-debug-brand-chip[href]"
     ) {
       return [requestLink, automaticLink];
     }
