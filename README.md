@@ -44,7 +44,7 @@ Install an adapter, not this package. Debug Core is pulled in transitively:
 If you develop an adapter:
 
 ```bash
-composer require php-forge/debug-core:^0.2
+composer require php-forge/debug-core:^0.3
 ```
 
 PHP 8.3 or later and the `ctype`, `intl`, `mbstring`, and `tokenizer` extensions are required.
