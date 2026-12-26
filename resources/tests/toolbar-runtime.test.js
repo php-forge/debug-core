@@ -65,6 +65,7 @@ test("builtinIconUrl provides self-contained shared toolbar icons", () => {
     "queue",
     "request",
     "router",
+    "runtime",
     "security",
     "sun",
     "timeline",

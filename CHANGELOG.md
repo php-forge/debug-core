@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.2.1 Under development
 
+- feat: add the Runtime panel snapshot, presenter and icon, with a report validating worker statistics and runtime facts.
+
 ## 0.2.0 December 14, 2026
 
 - fix!: redact secrets before binary encoding and in bodies, URLs and PHP Info; harden snapshot writes and cleanup; read console exit `0` as success.
