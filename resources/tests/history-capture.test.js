@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { updateHistoryCapture } from "../src/core/history-capture.js";
 
-function link(href) {
+function link(href, runtimeChip = false) {
   return {
     href,
+    runtimeChip,
     getAttribute() {
       return this.href;
     },
@@ -35,10 +36,16 @@ function shell() {
       link("/debug/view?tag=latest&panel=runtime"),
       link("/debug"),
       link("https://external.test/?tag=latest"),
+      link("/debug/view?tag=latest&panel=runtime", true),
     ],
     querySelector: () => header,
-    querySelectorAll() {
-      return this.links;
+    querySelectorAll(selector) {
+      var skipsRuntimeChip = selector.includes(
+        "a.yii-debug-brand-chip[href]:not(.yii-debug-brand-chip-runtime)",
+      );
+      return this.links.filter(
+        (item) => !(skipsRuntimeChip && item.runtimeChip),
+      );
     },
     createElement() {
       return {
@@ -74,6 +81,7 @@ test("cursor updates every capture link and memory without changing History or e
   assert.ok(root.links[1].href.includes("panel=event&yii_debug_theme=dark"));
   assert.equal(root.links[5].href, "/debug");
   assert.equal(root.links[6].href, "https://external.test/?tag=latest");
+  assert.equal(root.links[7].href, "/debug/view?tag=latest&panel=runtime");
   assert.equal(root.header.chip.children[1].textContent, "6.00 MB");
   assert.equal(root.header.chip.children[0].textContent, "Memory");
 
