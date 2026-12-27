@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.3.3 Under development
 
+- fix: show the Asset bundles cards one per row at full width, so their paths are no longer split.
+
 ## 0.3.2 December 27, 2026
 
 - feat: fold Runtime tables, list runtime facts in its card, complete phpinfo under every SAPI and link stored mail.
