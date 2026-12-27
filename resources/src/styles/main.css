@@ -4238,14 +4238,10 @@
     }
   }
 
-  /*
-   * The cards of one set share a grid: the gap supplies their rhythm, and a
-   * card never narrows below the width its two body columns need, so wide
-   * panels place cards side by side and narrow ones stack them.
-   */
+  /* The cards of one set stack at full width: the gap supplies their rhythm. */
   .yii-debug-card-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--yii-debug-space-3);
   }
 
