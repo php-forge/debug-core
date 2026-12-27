@@ -10,6 +10,7 @@ use Throwable;
 
 use function array_filter;
 use function array_keys;
+use function array_map;
 use function array_replace;
 use function count;
 use function get_debug_type;
@@ -21,6 +22,7 @@ use function is_scalar;
 use function max;
 use function sprintf;
 use function strlen;
+use function strval;
 
 /**
  * Collects what the application and its runtime integration report about the process serving the request.
@@ -93,6 +95,10 @@ final class RuntimeReport
      */
     private string $name = '';
     /**
+     * @var array<array-key, true> Titles of the sections the runtime itself contributed.
+     */
+    private array $own = [];
+    /**
      * @var list<array{source: string, message: string}> Contributions that failed or broke the contract.
      */
     private array $problems = [];
@@ -128,8 +134,10 @@ final class RuntimeReport
      *
      * @param string $source Name identifying the provider in a reported problem.
      * @param callable(): mixed $provider Provider returning the runtime facts described above.
+     * @param bool $own Whether the runtime itself provides the facts, so the panel shows its sections in the Runtime
+     * card.
      */
-    public function addFacts(string $source, callable $provider): void
+    public function addFacts(string $source, callable $provider, bool $own = false): void
     {
         $facts = $this->call($source, $provider);
 
@@ -153,7 +161,7 @@ final class RuntimeReport
         $sections = $this->accept($source, $facts, 'sections', ['array']);
 
         foreach (is_array($sections) ? $sections : [] as $title => $values) {
-            $this->addSection($source, $title, $values);
+            $this->addSection($source, $title, $values, $own);
         }
 
         $tables = $this->accept($source, $facts, 'tables', ['array']);
@@ -215,6 +223,7 @@ final class RuntimeReport
      *   worker: bool,
      *   stats: array<string, mixed>,
      *   sections: array<array-key, array<array-key, mixed>>,
+     *   own: list<string>,
      *   tables: array<array-key, array{columns: list<string>, rows: list<list<mixed>>}>,
      *   problems: list<array{source: string, message: string}>,
      * } Contributed data; `stats` is `[]` unless the runtime is a worker.
@@ -230,6 +239,7 @@ final class RuntimeReport
             'worker' => $worker,
             'stats' => $worker ? $this->stats : [],
             'sections' => $this->sections,
+            'own' => array_map(strval(...), array_keys($this->own)),
             'tables' => $this->tables,
             'problems' => $this->problems,
         ];
@@ -264,8 +274,9 @@ final class RuntimeReport
      * @param string $source Name identifying the provider in a reported problem.
      * @param int|string $title Section title.
      * @param mixed $values Contributed section.
+     * @param bool $own Whether the runtime itself contributes the section.
      */
-    private function addSection(string $source, int|string $title, mixed $values): void
+    private function addSection(string $source, int|string $title, mixed $values, bool $own): void
     {
         if (is_array($values) === false) {
             $this->reject($source, "sections.{$title}", 'array', $values);
@@ -283,11 +294,17 @@ final class RuntimeReport
             }
         }
 
-        if ($accepted !== []) {
-            $this->sections[$title] = array_replace(
-                $this->sections[$title] ?? [],
-                $this->policy->redact($accepted),
-            );
+        if ($accepted === []) {
+            return;
+        }
+
+        $this->sections[$title] = array_replace(
+            $this->sections[$title] ?? [],
+            $this->policy->redact($accepted),
+        );
+
+        if ($own) {
+            $this->own[$title] = true;
         }
     }
 

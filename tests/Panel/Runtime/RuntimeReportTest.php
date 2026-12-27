@@ -31,6 +31,7 @@ final class RuntimeReportTest extends TestCase
             'worker' => true,
             'stats' => [],
             'sections' => [],
+            'own' => [],
             'tables' => [],
             'problems' => [],
         ];
@@ -171,6 +172,7 @@ final class RuntimeReportTest extends TestCase
                 'worker' => false,
                 'stats' => [],
                 'sections' => [],
+                'own' => [],
                 'tables' => [],
                 'problems' => [
                     [
@@ -348,6 +350,44 @@ final class RuntimeReportTest extends TestCase
             ],
             $data['problems'],
             'Only the larger logo must be reported.',
+        );
+    }
+
+    public function testSectionsOfTheRuntimeItselfAreNamed(): void
+    {
+        $report = self::report();
+
+        $report->addFacts('runtime', static fn(): array => ['sections' => ['Limits' => ['Jobs' => 1], 8 => ['Port' => 2]]], true);
+        $report->addFacts('acme', static fn(): array => ['sections' => ['Pool' => ['Workers' => 3]]]);
+
+        self::assertSame(
+            [
+                'Limits',
+                '8',
+            ],
+            $report->data(false)['own'],
+            'Only the sections of the runtime may be named.',
+        );
+    }
+
+    public function testSectionsTheRuntimeLeavesEmptyStayWithTheApplication(): void
+    {
+        $report = self::report();
+
+        $report->addFacts('acme', static fn(): array => ['sections' => ['Pool' => ['Workers' => 3]]]);
+        $report->addFacts('runtime', static fn(): array => ['sections' => ['Pool' => []]], true);
+
+        $data = $report->data(false);
+
+        self::assertSame(
+            ['Pool' => ['Workers' => 3]],
+            $data['sections'],
+            'The section of the application must survive.',
+        );
+        self::assertSame(
+            [],
+            $data['own'],
+            'A section without values must not be taken from the application.',
         );
     }
 

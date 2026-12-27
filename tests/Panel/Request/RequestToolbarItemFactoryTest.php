@@ -16,6 +16,14 @@ use PHPUnit\Framework\TestCase;
 #[Group('toolbar')]
 final class RequestToolbarItemFactoryTest extends TestCase
 {
+    public function testCreateLeavesNoSpaceAfterAStatusWithoutText(): void
+    {
+        self::assertSame(
+            ['Status code: 404'],
+            array_map(static fn($item): string|null => $item->title, RequestToolbarItemFactory::create('', 404)),
+            'The title must end with the code.',
+        );
+    }
     public function testCreateMapsEveryStatusFamilyThroughSharedVocabulary(): void
     {
         foreach ([204 => 'status-2xx', 302 => 'status-3xx', 404 => 'status-4xx', 503 => 'status-5xx'] as $code => $status) {
@@ -27,7 +35,7 @@ final class RequestToolbarItemFactoryTest extends TestCase
         }
     }
 
-    public function testCreateOmitsEmptyRouteAndTrimsStatusTitle(): void
+    public function testCreateOmitsEmptyRouteAndNamesAnUnknownStatus(): void
     {
         $items = RequestToolbarItemFactory::create('', 0);
 
@@ -39,14 +47,14 @@ final class RequestToolbarItemFactoryTest extends TestCase
         self::assertSame(
             [
                 [
-                    'value' => '0',
+                    'value' => '–',
                     'status' => 'default',
-                    'title' => 'Status code: 0',
+                    'title' => 'Status code: unknown',
                     'id' => 'status',
                 ],
             ],
             array_map(static fn($item): array => $item->jsonSerialize(), $items),
-            'The fallback status must keep a stable ID and no trailing title whitespace.',
+            'A status nobody knows must not read as a code.',
         );
     }
 

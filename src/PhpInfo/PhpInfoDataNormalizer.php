@@ -126,6 +126,8 @@ final class PhpInfoDataNormalizer
     /**
      * Captures the {@see phpinfo()} report of the current process and narrows it into the typed {@see PhpInfoView}.
      *
+     * {@see PhpInfoReport} gives the report the same content under every server API, `cli` included.
+     *
      * @return PhpInfoView Typed view-model for the running PHP process.
      */
     public static function capture(): PhpInfoView
@@ -138,7 +140,9 @@ final class PhpInfoDataNormalizer
         $output = ob_get_clean();
 
         return self::fromOutput(
-            body: $output === false ? '' : preg_replace(self::BODY_PATTERN, '$1', $output) ?? '',
+            body: $output === false
+                ? ''
+                : preg_replace(self::BODY_PATTERN, '$1', PhpInfoReport::complete($output)) ?? '',
             phpVersion: PHP_VERSION,
             sapi: PHP_SAPI,
             os: php_uname('s') . ' ' . php_uname('r'),

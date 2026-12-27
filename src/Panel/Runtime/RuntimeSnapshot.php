@@ -9,6 +9,7 @@ use PHPForge\Debug\Storage\{ArrayPayloadSnapshot, PanelSnapshot};
 
 use function base64_encode;
 use function explode;
+use function in_array;
 use function is_array;
 use function is_int;
 
@@ -19,7 +20,7 @@ use function is_int;
  * - `php`: `version`, `sapi`, `zts`, `pid`, `memoryUsage`, `memoryPeak`, `memoryLimit`, `opcache`, `jit`, `preload`.
  * - `server`: `software`, `protocol`, `secure`.
  * - `environment`: allowed environment variables, `null` for an unset one.
- * - `name`, `version`, `logo`, `worker`, `stats`, `sections`, `tables`, `problems`: as returned by
+ * - `name`, `version`, `logo`, `worker`, `stats`, `sections`, `own`, `tables`, `problems`: as returned by
  *   {@see RuntimeReport::data()}.
  */
 final readonly class RuntimeSnapshot implements PanelSnapshot
@@ -96,6 +97,18 @@ final readonly class RuntimeSnapshot implements PanelSnapshot
             $software !== '' => explode('/', $software)[0],
             default => $sapi,
         };
+    }
+
+    /**
+     * Returns whether a contributed section describes the runtime itself.
+     *
+     * @param string $title Section title.
+     *
+     * @return bool `true` when the runtime contributed the section, or when its title is the name of the runtime.
+     */
+    public function owns(string $title): bool
+    {
+        return $title === $this->name() || in_array($title, $this->slice('own'), true);
     }
 
     /**

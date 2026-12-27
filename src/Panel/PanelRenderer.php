@@ -49,9 +49,12 @@ use UIAwesome\Html\Sectioning\{Article, Section};
 use UIAwesome\Html\Table\{Td, Th, Tr};
 
 use function array_map;
+use function array_shift;
 use function count;
+use function explode;
 use function implode;
 use function json_encode;
+use function str_replace;
 
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
@@ -66,6 +69,11 @@ use const JSON_UNESCAPED_UNICODE;
 final class PanelRenderer
 {
     /**
+     * Mark of a section rendered as a collapsed disclosure, which suits long content such as a table of workers.
+     */
+    public const string MARK_COLLAPSED = '+';
+
+    /**
      * Class list of a cell holding a short machine name that must stay on one line.
      */
     private const string CELL_IDENTIFIER_CLASS = Css::CELL_MONO . ' ' . Css::CELL_NOWRAP;
@@ -73,6 +81,14 @@ final class PanelRenderer
      * Class list of a cell holding serialized payload text.
      */
     private const string CELL_PAYLOAD_CLASS = Css::CELL_MONO . ' ' . Css::CELL_PAYLOAD;
+    /**
+     * Control character that starts each fact in a readout caption; no text a panel shows contains it.
+     */
+    private const string FACT_SEPARATOR = "\x1E";
+    /**
+     * Control character between the label and the value of such a fact.
+     */
+    private const string FACT_VALUE_SEPARATOR = "\x1F";
     /**
      * Class list of a data grid laid out as a label and value overview.
      */
@@ -86,6 +102,26 @@ final class PanelRenderer
      * @param Trace $trace Renderer applied to every captured source frame.
      */
     private function __construct(private Trace $trace) {}
+
+    /**
+     * Joins a readout caption with the facts its card lists under it, since a readout carries a single caption.
+     *
+     * @param string $caption Qualifier shown under the value, or `''` to omit it.
+     * @param list<array{string, string}> $facts Label and value pairs in display order.
+     *
+     * @return string Caption that {@see self::render()} splits again.
+     */
+    public static function readoutCaption(string $caption, array $facts): string
+    {
+        $caption = self::withoutSeparators($caption);
+
+        foreach ($facts as [$label, $value]) {
+            $caption .= self::FACT_SEPARATOR . self::withoutSeparators($label)
+                . self::FACT_VALUE_SEPARATOR . self::withoutSeparators($value);
+        }
+
+        return $caption;
+    }
 
     /**
      * Renders one panel description through the existing debugger frontend.
@@ -701,6 +737,24 @@ final class PanelRenderer
     }
 
     /**
+     * Renders one fact of a readout card.
+     *
+     * @param string $fact Label and value as {@see self::readoutCaption()} joins them.
+     *
+     * @return Div Rendered fact.
+     */
+    private static function readoutFact(string $fact): Div
+    {
+        $parts = explode(self::FACT_VALUE_SEPARATOR, $fact);
+
+        return Div::tag()->html(
+            Dt::tag()->content("{$parts[0]}:"),
+            ' ',
+            Dd::tag()->content($parts[1] ?? ''),
+        );
+    }
+
+    /**
      * Renders the row of headline readout cards.
      *
      * @param ReadoutsBlock $block Validated readout row.
@@ -721,10 +775,20 @@ final class PanelRenderer
                     ->content($readout->value),
             ];
 
-            if ($readout->caption !== '') {
+            $facts = explode(self::FACT_SEPARATOR, $readout->caption);
+
+            $caption = array_shift($facts);
+
+            if ($caption !== '') {
                 $parts[] = Span::tag()
                     ->class(Css::READOUT_META)
-                    ->content($readout->caption);
+                    ->content($caption);
+            }
+
+            if ($facts !== []) {
+                $parts[] = Dl::tag()
+                    ->class(Css::READOUT_FACTS)
+                    ->html(...array_map(self::readoutFact(...), $facts));
             }
 
             $cards[] = Article::tag()
@@ -747,6 +811,12 @@ final class PanelRenderer
      */
     private function section(SectionBlock $block): string
     {
+        $content = $this->blocks($block->content->blocks());
+
+        if ($block->mark === self::MARK_COLLAPSED) {
+            return Disclosure::render($block->title, $content, count: $block->count);
+        }
+
         $title = [
             Span::tag()
                 ->class(Css::SECTION_MARK)
@@ -767,7 +837,7 @@ final class PanelRenderer
                 H2::tag()
                     ->class(Css::SECTION_TITLE)
                     ->html(...$title),
-                $this->blocks($block->content->blocks()),
+                $content,
             )
             ->render();
     }
@@ -870,4 +940,15 @@ final class PanelRenderer
         return $block->filterable ? self::filterScope($label, $html) : $html;
     }
 
+    /**
+     * Replaces the characters that delimit the facts of a readout caption.
+     *
+     * @param string $text Text to join into a caption.
+     *
+     * @return string Text without those characters.
+     */
+    private static function withoutSeparators(string $text): string
+    {
+        return str_replace([self::FACT_SEPARATOR, self::FACT_VALUE_SEPARATOR], ' ', $text);
+    }
 }

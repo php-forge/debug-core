@@ -6,6 +6,7 @@ namespace PHPForge\Debug\Panel\Runtime;
 
 use PHPForge\Debug\{Panel, PanelView, Tone};
 use PHPForge\Debug\Helper\{Coerce, Format};
+use PHPForge\Debug\Panel\PanelRenderer;
 use PHPForge\Debug\Presenter\{FactEntry, PillEntry};
 
 use function array_map;
@@ -102,7 +103,9 @@ final class RuntimePanel extends Panel
         );
 
         foreach ($snapshot->slice('sections') as $title => $values) {
-            $view = self::values($view, (string) $title, $values);
+            if (!$snapshot->owns((string) $title)) {
+                $view = self::values($view, (string) $title, $values);
+            }
         }
 
         foreach ($snapshot->slice('tables') as $title => $table) {
@@ -160,7 +163,10 @@ final class RuntimePanel extends Panel
             PanelView::readout(
                 RuntimeMessage::RUNTIME->value,
                 $name,
-                $version === '' ? Coerce::string($php['sapi'] ?? null) : $version,
+                PanelRenderer::readoutCaption(
+                    $version === '' ? Coerce::string($php['sapi'] ?? null) : $version,
+                    self::ownFacts($snapshot),
+                ),
             ),
             PanelView::readout(
                 RuntimeMessage::MODE->value,
@@ -171,7 +177,16 @@ final class RuntimePanel extends Panel
                 RuntimeMessage::PHP->value,
                 self::text($php['version'] ?? null),
                 match ($php['zts'] ?? null) {
-                    true => RuntimeMessage::CAPTION_ZTS->value,
+                    // no cell of the process strip is wide enough for the note.
+                    true => PanelRenderer::readoutCaption(
+                        RuntimeMessage::CAPTION_ZTS->value,
+                        [
+                            [
+                                RuntimeMessage::PROCESS_ID->value,
+                                RuntimeMessage::PROCESS_ID_SHARED->value,
+                            ],
+                        ],
+                    ),
                     false => RuntimeMessage::CAPTION_NTS->value,
                     default => '',
                 },
@@ -209,6 +224,31 @@ final class RuntimePanel extends Panel
     }
 
     /**
+     * Lists the values of the sections that describe the runtime itself.
+     *
+     * @param RuntimeSnapshot $snapshot Hydrated runtime capture.
+     *
+     * @return list<array{string, string}> Label and value pairs in contribution order.
+     */
+    private static function ownFacts(RuntimeSnapshot $snapshot): array
+    {
+        $facts = [];
+
+        foreach ($snapshot->slice('sections') as $title => $values) {
+            if (is_array($values) && $snapshot->owns((string) $title)) {
+                foreach ($values as $label => $value) {
+                    $facts[] = [
+                        (string) $label,
+                        self::text($value),
+                    ];
+                }
+            }
+        }
+
+        return $facts;
+    }
+
+    /**
      * Builds the facts describing the process and the request it received.
      *
      * @param array<array-key, mixed> $php Captured PHP slice.
@@ -218,23 +258,21 @@ final class RuntimePanel extends Panel
      */
     private static function process(array $php, array $server): array
     {
-        $pid = self::text($php['pid'] ?? null);
+        // RoadRunner names no server software.
+        $software = Coerce::string($server['software'] ?? null);
 
         return [
-            PanelView::fact(RuntimeMessage::SERVER_SOFTWARE->value, self::text($server['software'] ?? null)),
+            ...($software === '' ? [] : [PanelView::fact(RuntimeMessage::SERVER_SOFTWARE->value, $software)]),
             PanelView::fact(RuntimeMessage::SAPI->value, self::text($php['sapi'] ?? null)),
             PanelView::fact(RuntimeMessage::PROTOCOL->value, self::text($server['protocol'] ?? null)),
             PanelView::fact(RuntimeMessage::HTTPS->value, self::text($server['secure'] ?? null)),
-            PanelView::fact(
-                RuntimeMessage::PROCESS_ID->value,
-                ($php['zts'] ?? null) === true ? sprintf(RuntimeMessage::PROCESS_ID_SHARED->value, $pid) : $pid,
-            ),
+            PanelView::fact(RuntimeMessage::PROCESS_ID->value, self::text($php['pid'] ?? null)),
             PanelView::fact(RuntimeMessage::MEMORY_USAGE->value, self::bytes($php['memoryUsage'] ?? null)),
         ];
     }
 
     /**
-     * Appends one contributed table; malformed captures are skipped.
+     * Appends one contributed table behind a collapsed disclosure; malformed captures are skipped.
      *
      * @param PanelView $view View to extend.
      * @param string $title Table title.
@@ -265,7 +303,7 @@ final class RuntimePanel extends Panel
         }
 
         return $view->section(
-            RuntimeMessage::MARK_PRIMARY->value,
+            PanelRenderer::MARK_COLLAPSED,
             $title,
             PanelView::create()->table($columns, $cells),
             count($cells),

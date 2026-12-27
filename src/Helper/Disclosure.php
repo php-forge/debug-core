@@ -6,6 +6,7 @@ namespace PHPForge\Debug\Helper;
 
 use PHPForge\Debug\Theme\Css;
 use UIAwesome\Html\Flow\Div;
+use UIAwesome\Html\Helper\Encode;
 use UIAwesome\Html\Interactive\{Details, Summary};
 use UIAwesome\Html\Phrasing\Span;
 
@@ -43,11 +44,21 @@ final class Disclosure
      * @param string $title Section heading shown in the summary.
      * @param string $body Rendered HTML revealed when the section expands.
      * @param bool $open Whether the section is expanded initially.
+     * @param int|null $count Tally shown after the title, or `null` to omit it.
      *
      * @return string Collapsible section markup.
      */
-    public static function render(string $title, string $body, bool $open = false): string
+    public static function render(string $title, string $body, bool $open = false, int|null $count = null): string
     {
+        $heading = [Encode::content($title)];
+
+        if ($count !== null) {
+            $heading[] = ' ';
+            $heading[] = Span::tag()
+                ->class(Css::SECTION_COUNT)
+                ->content((string) $count);
+        }
+
         return Details::tag()
             ->open($open)
             ->class(Css::DISCLOSURE)
@@ -57,7 +68,7 @@ final class Disclosure
                     ->html(
                         Span::tag()
                             ->class(Css::DISCLOSURE_TITLE)
-                            ->content($title),
+                            ->html(...$heading),
                         self::hint(),
                     ),
                 Div::tag()

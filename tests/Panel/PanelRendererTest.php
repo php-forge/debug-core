@@ -693,6 +693,53 @@ final class PanelRendererTest extends TestCase
         );
     }
 
+    public function testReadoutListsItsFactsUnderTheCaption(): void
+    {
+        $render = static fn(string $caption): string => PanelRenderer::render(
+            'Custom',
+            PanelView::create()->readouts(PanelView::readout('Runtime', 'Acme', $caption)),
+        );
+
+        $facts = <<<HTML
+            <dl class="yii-debug-readout-facts">
+            <div>
+            <dt>
+            Queue &amp; pool:
+            </dt> <dd>
+            &lt;b&gt; one
+            line
+            </dd>
+            </div>
+            </dl>
+            HTML;
+
+        self::assertStringContainsString(
+            '<span class="yii-debug-readout-meta">1.2</span>' . $facts,
+            $render(PanelRenderer::readoutCaption('1.2', [['Queue & pool', "<b>\x1Eone\nline"]])),
+            'Every value must be encoded and stay in its fact.',
+        );
+        self::assertStringContainsString(
+            '<span class="yii-debug-readout-value">Acme</span>' . $facts,
+            $render(PanelRenderer::readoutCaption('', [['Queue & pool', "<b>\x1Fone\nline"]])),
+            'An empty caption must leave no element.',
+        );
+        self::assertStringContainsString(
+            "<span class=\"yii-debug-readout-meta\">1.2\nbuild\tlinux\tamd64\n</span>",
+            $render("1.2\nbuild\tlinux\tamd64\n"),
+            'A caption of several lines must stay whole.',
+        );
+        self::assertStringContainsString(
+            '<span class="yii-debug-readout-meta">1.2 beta x</span>' . $facts,
+            $render(PanelRenderer::readoutCaption("1.2\x1Ebeta\x1Fx", [['Queue & pool', "<b> one\nline"]])),
+            'The caption must not add facts of its own.',
+        );
+        self::assertStringNotContainsString(
+            'yii-debug-readout-facts',
+            $render(PanelRenderer::readoutCaption('1.2', [])),
+            'A card without facts must stay as it was.',
+        );
+    }
+
     public function testReadoutRowRendersCardsAndDropsAnEmptyCaption(): void
     {
         $html = PanelRenderer::render(
@@ -785,6 +832,31 @@ final class PanelRendererTest extends TestCase
             '<span>—</span>',
             $html,
             'Empty pills must match the existing Vite presentation.',
+        );
+    }
+
+    public function testSectionMarkedAsCollapsedRendersTheSharedDisclosure(): void
+    {
+        $html = PanelRenderer::render(
+            'Custom',
+            PanelView::create()->section(
+                PanelRenderer::MARK_COLLAPSED,
+                'Workers',
+                PanelView::create()->table(['PID'], [['71']]),
+                1,
+            ),
+        );
+
+        self::assertMatchesRegularExpression(
+            '~<details class="yii-debug-disclosure">\s*<summary.+?>Workers <span class="yii-debug-section-count">1</span>'
+                . '.+?</summary><div class="yii-debug-disclosure-body">.+?<table.+?</details>~s',
+            $html,
+            'The content must wait behind a closed disclosure.',
+        );
+        self::assertStringNotContainsString(
+            '<section',
+            $html,
+            'The section title must not repeat outside the disclosure.',
         );
     }
 

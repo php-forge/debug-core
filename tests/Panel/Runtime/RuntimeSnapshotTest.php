@@ -32,6 +32,25 @@ final class RuntimeSnapshotTest extends TestCase
         );
     }
 
+    public function testOwnsTheSectionsOfTheRuntimeAndTheOneWithItsName(): void
+    {
+        $snapshot = RuntimeSnapshot::capture(['name' => 'Acme', 'own' => ['Limits']]);
+
+        self::assertSame(
+            [
+                true,
+                true,
+                false,
+            ],
+            [
+                $snapshot->owns('Limits'),
+                $snapshot->owns('Acme'),
+                $snapshot->owns('Pool'),
+            ],
+            'Order: contributed by the runtime, titled with its name, contributed by the application.',
+        );
+    }
+
     public function testReadsTheModeAndTheRequestCount(): void
     {
         $worker = RuntimeSnapshot::fromArray(

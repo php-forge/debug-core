@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Panel\Mail;
 
+use Closure;
 use PHPForge\Debug\{ColumnStyle, Panel, PanelView, Tone};
 use PHPForge\Debug\Presenter\BadgeInline;
 
@@ -29,6 +30,12 @@ final class MailPanel extends Panel
      * @var string Panel title used in the debugger navigation.
      */
     protected const string TITLE = MailMessage::TITLE->value;
+
+    /**
+     * @param (Closure(string): string)|null $fileUrl Returns the download address of a stored file, or `null` to show
+     * its name only.
+     */
+    public function __construct(private readonly Closure|null $fileUrl = null) {}
 
     /**
      * Builds the panel view from the decoded mail capture.
@@ -98,7 +105,7 @@ final class MailPanel extends Panel
                 )
                 ->group(
                     sprintf(MailMessage::MESSAGE_GROUP->value, $position),
-                    self::detail($message),
+                    $this->detail($message),
                 );
         }
 
@@ -124,7 +131,7 @@ final class MailPanel extends Panel
      *
      * @return PanelView Child view holding only the detail blocks of the message.
      */
-    private static function detail(MailEntry $message): PanelView
+    private function detail(MailEntry $message): PanelView
     {
         $fields = [
             MailMessage::FROM->value => $message->getFrom() === ''
@@ -154,7 +161,9 @@ final class MailPanel extends Panel
         }
 
         if ($message->getFile() !== '') {
-            $fields[MailMessage::STORED_FILE->value] = PanelView::code($message->getFile());
+            $fields[MailMessage::STORED_FILE->value] = $this->fileUrl === null
+                ? PanelView::code($message->getFile())
+                : PanelView::link($message->getFile(), ($this->fileUrl)($message->getFile()));
         }
 
         $view = PanelView::create()->overview($fields, true);

@@ -55,4 +55,13 @@ final class DisclosureTest extends TestCase
             'Disclosure must not render empty body.',
         );
     }
+
+    public function testRenderShowsTheCountAfterTheTitle(): void
+    {
+        self::assertStringContainsString(
+            '<span class="yii-debug-disclosure-title">&lt;Rows&gt; <span class="yii-debug-section-count">0</span></span>',
+            Disclosure::render('<Rows>', 'Body', count: 0),
+            'An empty set must still show its tally.',
+        );
+    }
 }

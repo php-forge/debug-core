@@ -24,6 +24,10 @@ use PHPUnit\Framework\TestCase;
 
 use function array_map;
 use function array_slice;
+use function explode;
+use function preg_replace;
+use function strip_tags;
+use function trim;
 
 /**
  * Unit tests for {@see RuntimePanel} covering classic and worker runtimes, contributed content, and reported problems.
@@ -35,6 +39,57 @@ use function array_slice;
 final class RuntimePanelTest extends TestCase
 {
     use PanelViewAccessors;
+
+    public function testCardListsTheFactsOfTheRuntimeInsteadOfASection(): void
+    {
+        $view = self::present(
+            [
+                'name' => 'Acme',
+                'version' => '1.2',
+                'sections' => [
+                    'Limits' => [
+                        'Jobs' => 500,
+                        'Recycle' => false,
+                    ],
+                    'Broken' => 'text',
+                    'Acme' => ['Transport' => 'pipes'],
+                    'Pool' => ['Workers' => 3],
+                ],
+                'own' => [
+                    'Limits',
+                    'Broken',
+                ],
+            ],
+        );
+
+        self::assertStringContainsString(
+            '<span class="yii-debug-readout-meta">1.2</span><dl class="yii-debug-readout-facts">',
+            $html = PanelRenderer::render('Runtime', $view),
+            'The facts must follow the version.',
+        );
+        self::assertSame(
+            [
+                'Jobs: 500',
+                'Recycle: no',
+                'Transport: pipes',
+            ],
+            array_map(
+                static fn(string $fact): string => trim((string) preg_replace('/\s+/', ' ', strip_tags($fact))),
+                array_slice(explode('<dt>', explode('</dl>', $html)[0]), 1),
+            ),
+            'Order: as contributed.',
+        );
+        self::assertStringNotContainsString(
+            'aria-label="Limits"',
+            $html,
+            'The section must leave the panel.',
+        );
+        self::assertStringContainsString(
+            'aria-label="Pool"',
+            $html,
+            'A section of the application must stay.',
+        );
+    }
 
     public function testClassicRuntimeShowsNoWorkerSection(): void
     {
@@ -187,12 +242,12 @@ final class RuntimePanelTest extends TestCase
             [
                 new SectionBlock('::', 'Limits', null, self::overviewOf(['Maximum jobs' => '1000', 'Debug' => 'no', 'Nothing' => '—'])),
                 new SectionBlock(
-                    '::',
+                    '+',
                     'Pool',
                     3,
                     PanelView::create()->table(['PID', 'Ready'], [['71', 'yes'], ['72', '—'], ['—', '—']]),
                 ),
-                new SectionBlock('::', 'Idle', 0, PanelView::create()->table(['PID'], [])),
+                new SectionBlock('+', 'Idle', 0, PanelView::create()->table(['PID'], [])),
                 new SectionBlock('::', 'Environment', null, self::overviewOf(['ACME_MODE' => 'http', 'ACME_UNSET' => '—'])),
             ],
             array_slice($view->blocks(), 3),
@@ -236,13 +291,12 @@ final class RuntimePanelTest extends TestCase
                 '—',
                 '—',
                 '—',
-                '—',
             ],
             array_map(
                 static fn(FactEntry $fact): string => $fact->value,
                 self::facts(self::blockAt(self::section(self::blockAt($view, 1))->content, 0))->facts,
             ),
-            'Missing process values must fall back to the placeholder.',
+            'Missing values must fall back to the placeholder, and unnamed software must be left out.',
         );
     }
 
@@ -366,14 +420,18 @@ final class RuntimePanelTest extends TestCase
             [
                 new ReadoutEntry('Runtime', 'Acme', '1.2'),
                 new ReadoutEntry('Mode', 'Worker', 'process kept between requests'),
-                new ReadoutEntry('PHP', '—', 'thread-safe build'),
+                new ReadoutEntry(
+                    'PHP',
+                    '—',
+                    PanelRenderer::readoutCaption('thread-safe build', [['Process ID', 'shared by all threads']]),
+                ),
             ],
             array_slice($readouts, 0, 3),
             'The contributed version must replace the server API.',
         );
         self::assertEquals(
-            new FactEntry('Process ID', '1 (shared by all threads)'),
-            self::facts(self::blockAt(self::section(self::blockAt($view, 1))->content, 0))->facts[4] ?? null,
+            new FactEntry('Process ID', '1'),
+            self::facts(self::blockAt(self::section(self::blockAt($view, 1))->content, 0))->facts[3] ?? null,
             'The process ID of a thread-safe build must not read as a worker ID.',
         );
 

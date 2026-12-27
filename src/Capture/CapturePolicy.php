@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Capture;
 
+use Closure;
 use InvalidArgumentException;
 use PHPForge\Debug\Exception\Message;
 use PHPForge\Debug\Helper\SensitiveDataRedactor;
@@ -58,6 +59,12 @@ final readonly class CapturePolicy
     private const string QUOTED_VALUE_PATTERN = '~\G(["\'])(?:(?!\1)[^\\\\]|\\\\.)*+\1~s';
 
     /**
+     * Check telling whether a key is denied, with the rules already resolved.
+     *
+     * @var Closure(string): bool
+     */
+    private Closure $denies;
+    /**
      * PCRE patterns applied to complete original keys.
      *
      * @var list<string>
@@ -87,8 +94,12 @@ final readonly class CapturePolicy
 
         $this->sensitiveKeyPatterns = SensitiveDataRedactor::patterns($this->sensitiveKeys, $sensitiveKeyPatterns);
 
-        // One probe rejects an empty prefix or an invalid pattern at configuration time instead of on first capture.
-        $this->isSensitiveKey('');
+        // Resolving the rules here rejects an empty prefix or an invalid pattern before the first capture.
+        $this->denies = SensitiveDataRedactor::matcher(
+            $this->sensitiveKeys,
+            $this->sensitiveKeyPrefixes,
+            $this->sensitiveKeyPatterns,
+        );
     }
 
     /**
@@ -100,12 +111,7 @@ final readonly class CapturePolicy
      */
     public function isSensitiveKey(string $key): bool
     {
-        return SensitiveDataRedactor::isSensitiveKey(
-            $key,
-            $this->sensitiveKeys,
-            $this->sensitiveKeyPrefixes,
-            $this->sensitiveKeyPatterns,
-        );
+        return ($this->denies)($key);
     }
 
     /**

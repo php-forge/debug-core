@@ -3809,9 +3809,6 @@
 
   /* Four L-shaped corner ticks per card, like gun sights on a schematic. */
   .yii-debug-readout-label {
-    position: relative;
-    display: block;
-    margin: 0;
     color: var(--yii-debug-panel-muted);
     font-family: var(--yii-debug-font-mono);
     font-size: 0.6875rem;
@@ -3829,8 +3826,6 @@
   }
 
   .yii-debug-readout-value {
-    display: block;
-    margin: 0;
     color: var(--yii-debug-panel-text);
     font-family: var(--yii-debug-font-mono);
     font-size: 1.375rem;
@@ -3841,9 +3836,6 @@
   }
 
   .yii-debug-readout-meta {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--yii-debug-space-2);
     margin-top: auto;
     color: var(--yii-debug-panel-muted);
     font-family: var(--yii-debug-font-mono);
@@ -3851,6 +3843,25 @@
     letter-spacing: 0.05em;
     line-height: 1;
     text-transform: lowercase;
+  }
+
+  /* Facts of the runtime: one per line, wrapping inside the card. */
+  .yii-debug-readout-facts {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-family: var(--yii-debug-font-mono);
+    font-size: 0.6875rem;
+    line-height: 1.5;
+
+    dt,
+    dd {
+      display: inline;
+      margin: 0;
+    }
+
+    dt {
+      color: var(--yii-debug-panel-muted);
+    }
   }
 
   /* -- Readout card grid container ------------------------------------ */
