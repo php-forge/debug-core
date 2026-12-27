@@ -315,21 +315,6 @@ final readonly class CapturePolicy
     }
 
     /**
-     * Reads one query pair as PHP does.
-     *
-     * @param string $pair Pair as sent.
-     *
-     * @return array<array-key, mixed> Value under its key, or `[]` when PHP rejects the name.
-     */
-    private static function parsed(#[SensitiveParameter] string $pair): array
-    {
-        // PHP warns about a name nested too deep.
-        @parse_str($pair, $values);
-
-        return $values;
-    }
-
-    /**
      * Applies the same text rules to a scalar body and to the leaves of a bounded, key-redacted tree.
      */
     private function redactLeaves(#[SensitiveParameter] mixed $value): mixed
@@ -357,7 +342,7 @@ final readonly class CapturePolicy
         $separators = (string) ini_get('arg_separator.input');
 
         // clients send `&` even when PHP does not split there and reads the rest as part of the value.
-        $splits = str_contains($separators, '&') ? [$separators] : [$separators, "&{$separators}"];
+        $splits = str_contains($separators, '&') ? [$separators] : ["&{$separators}", $separators];
 
         $denied = [];
 
@@ -371,17 +356,15 @@ final readonly class CapturePolicy
             );
         }
 
-        if ($denied === []) {
-            return $query;
-        }
-
-        foreach ($splits as $split) {
+        foreach ($denied === [] ? [] : $splits as $split) {
             $query = self::replacePairs(
                 $query,
                 $split,
-                static fn(string $pair): string => isset($denied[array_key_first(self::parsed($pair)) ?? ''])
-                    ? self::withoutValue($pair)
-                    : $pair,
+                static function (string $pair) use ($denied): string {
+                    @parse_str($pair, $values);
+
+                    return isset($denied[array_key_first($values) ?? '']) ? self::withoutValue($pair) : $pair;
+                },
             );
         }
 
@@ -401,7 +384,8 @@ final readonly class CapturePolicy
         $name = urldecode(explode('=', $pair)[0]);
         $topLevel = explode('[', $name)[0];
 
-        $values = self::parsed($pair);
+        // PHP warns about a name nested too deep and reads nothing from its pair.
+        @parse_str($pair, $values);
 
         $key = array_key_first($values);
 

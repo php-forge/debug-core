@@ -108,6 +108,11 @@ final class MockerExtension implements Extension
             'name' => 'time',
         ];
 
+        $mocks[] = [
+            'namespace' => 'PHPForge\\Debug\\Capture',
+            'name' => 'ini_get',
+        ];
+
         (new Mocker(stubPath: __DIR__ . '/mocker-stubs.php'))->load($mocks);
 
         MockerState::saveState();

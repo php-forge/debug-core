@@ -9,8 +9,17 @@ use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Exception\Message;
 use PHPForge\Debug\Helper\SensitiveDataRedactor;
 use PHPForge\Debug\Tests\Provider\CapturePolicyProvider;
+use PHPForge\Debug\Tests\Support\ParsedUrlRedactor;
 use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use PHPUnit\Framework\TestCase;
+use Xepozz\InternalMocker\MockerState;
+
+use function dirname;
+use function proc_close;
+use function proc_open;
+use function stream_get_contents;
+
+use const PHP_BINARY;
 
 /**
  * Unit tests for {@see CapturePolicy} covering default redaction and persistent-body limits.
@@ -574,6 +583,68 @@ final class CapturePolicyTest extends TestCase
         );
     }
 
+    /**
+     * @param CapturePolicy $policy Policy whose rules are compared.
+     */
+    #[DataProviderExternal(CapturePolicyProvider::class, 'rules')]
+    public function testRedactUrlHidesEveryValueTheParsedQueryHid(CapturePolicy $policy): void
+    {
+        self::assertSame(
+            [],
+            (new ParsedUrlRedactor($policy))->exposed('&'),
+            'Keeping the URL as requested must not show a value that was hidden.',
+        );
+    }
+
+    /**
+     * @param string $separators Separators PHP accepts.
+     */
+    #[DataProviderExternal(CapturePolicyProvider::class, 'separatorSettings')]
+    public function testRedactUrlHidesEveryValueTheParsedQueryHidWithOtherSeparators(string $separators): void
+    {
+        $process = proc_open(
+            [
+                PHP_BINARY,
+                '-d',
+                "arg_separator.input={$separators}",
+                dirname(__DIR__) . '/Support/compare-url-redaction.php',
+            ],
+            [
+                1 => [
+                    'pipe',
+                    'w',
+                ],
+            ],
+            $pipes,
+        );
+
+        self::assertIsResource($process, 'The comparison must start.');
+
+        $output = stream_get_contents($pipes[1] ?? self::fail('The comparison must write its result.'));
+
+        proc_close($process);
+
+        self::assertSame(
+            "compared {$separators} /a?q=1&password=%5Bredacted%5D;x=1",
+            $output,
+            'Keeping the URL as requested must not show a value that was hidden.',
+        );
+    }
+
+    /**
+     * @param string $url Requested URL.
+     * @param string $expected URL shown by the debugger.
+     */
+    #[DataProviderExternal(CapturePolicyProvider::class, 'aliases')]
+    public function testRedactUrlHidesTheNamesPhpReadsAsADeniedOne(string $url, string $expected): void
+    {
+        self::assertSame(
+            $expected,
+            (new CapturePolicy())->withAdditionalSensitiveKeys(['billing.pin', '7[pin]'])->redactUrl($url),
+            'A name denied as sent must deny every name PHP reads as the same key.',
+        );
+    }
+
     public function testRedactUrlKeepsNumericQueryKeysWhileRedactingSensitiveOnes(): void
     {
         self::assertSame(
@@ -615,6 +686,28 @@ final class CapturePolicyTest extends TestCase
             'https://example.test/path?page=1#result',
             $policy->redactUrl('https://example.test/path?page=1#result'),
             'A fragment must not become part of a safe query value.',
+        );
+    }
+
+    /**
+     * @param string $separators Separators PHP accepts.
+     * @param string $url Requested URL.
+     * @param string $expected URL shown by the debugger.
+     */
+    #[DataProviderExternal(CapturePolicyProvider::class, 'separators')]
+    public function testRedactUrlSplitsTheQueryWherePhpDoes(string $separators, string $url, string $expected): void
+    {
+        MockerState::addCondition(
+            'PHPForge\\Debug\\Capture',
+            'ini_get',
+            ['arg_separator.input'],
+            $separators,
+        );
+
+        self::assertSame(
+            $expected,
+            (new CapturePolicy())->withAdditionalSensitiveKeys(['api.pin'])->redactUrl($url),
+            'Every pair must be checked and every separator kept.',
         );
     }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Tests\Provider;
 
+use PHPForge\Debug\Capture\CapturePolicy;
+
 use function ini_get;
 use function str_repeat;
 
@@ -12,6 +14,39 @@ use function str_repeat;
  */
 final class CapturePolicyProvider
 {
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function aliases(): array
+    {
+        return [
+            'after the name as sent' => [
+                '/a?billing.pin=&page=1&billing_pin=CANARY',
+                '/a?billing.pin=%5Bredacted%5D&page=1&billing_pin=%5Bredacted%5D',
+            ],
+            'before the name as sent' => [
+                '/a?billing_pin=CANARY&billing.pin=',
+                '/a?billing_pin=%5Bredacted%5D&billing.pin=%5Bredacted%5D',
+            ],
+            'nested' => [
+                '/a?billing.pin[a]=1&billing_pin[b]=CANARY',
+                '/a?billing.pin=%5Bredacted%5D&billing_pin[b]=%5Bredacted%5D',
+            ],
+            'numeric key' => [
+                '/a?7[pin]=1&7[name]=CANARY&8=x',
+                '/a?7[pin]=%5Bredacted%5D&7[name]=%5Bredacted%5D&8=x',
+            ],
+            'under another key' => [
+                '/a?billing.pin=1&billing_pins=x',
+                '/a?billing.pin=%5Bredacted%5D&billing_pins=x',
+            ],
+            'without the name as sent' => [
+                '/a?billing_pin=x',
+                '/a?billing_pin=x',
+            ],
+        ];
+    }
+
     /**
      * @return array<string, array{string, string}>
      */
@@ -38,6 +73,61 @@ final class CapturePolicyProvider
             'path that reads like a pair' => ['/token=1', '/token=1'],
             'repeated name' => ['/a?x=1&x=2', '/a?x=1&x=2'],
             'value with an equals sign' => ['/a?x=1=2&token=a=b', '/a?x=1=2&token=%5Bredacted%5D'],
+        ];
+    }
+
+    /**
+     * @return array<string, array{CapturePolicy}>
+     */
+    public static function rules(): array
+    {
+        return [
+            'defaults' => [new CapturePolicy()],
+            'keys' => [(new CapturePolicy())->withAdditionalSensitiveKeys(['billing.pin', 'card number', 'filter[pin]'])],
+            'patterns' => [new CapturePolicy(sensitiveKeyPatterns: ['~\.pin$~i', '~\[a\]~'])],
+            'prefixes' => [new CapturePolicy(sensitiveKeyPrefixes: ['billing.', 'user['])],
+        ];
+    }
+
+    /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function separators(): array
+    {
+        return [
+            'both, with a later pair overwriting' => [
+                '&;',
+                '/a?q=1;user[password]=CANARY;user=visible&x=1',
+                '/a?q=1;user[password]=%5Bredacted%5D;user=visible&x=1',
+            ],
+            'character special in a pattern' => ['&]', '/a?token=CANARY]x=1', '/a?token=%5Bredacted%5D]x=1'],
+            'encoded' => ['&;', '/a?x=1%3Btoken%3Da%26b;y=2', '/a?x=1%3Btoken%3Da%26b;y=2'],
+            'semicolon, with a denied name inside a denied value' => [
+                ';',
+                '/a?password=1&api.pin=1;api_pin=CANARY',
+                '/a?password=%5Bredacted%5D;api_pin=%5Bredacted%5D',
+            ],
+            'semicolon, with an alias after an ampersand' => [
+                ';',
+                '/a?api_pin=CANARY&more=CANARY;x=1&api.pin=1',
+                '/a?api_pin=%5Bredacted%5D;x=1&api.pin=%5Bredacted%5D',
+            ],
+            'semicolon, with an ampersand in the denied value' => [
+                ';',
+                '/a?password=CAN&ARY;x=1',
+                '/a?password=%5Bredacted%5D;x=1',
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function separatorSettings(): array
+    {
+        return [
+            'both' => ['&;'],
+            'semicolon' => [';'],
         ];
     }
 }
