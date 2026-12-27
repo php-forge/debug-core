@@ -173,12 +173,17 @@ test("the runtime chip follows the brand chips, ahead of the profiling chip", ()
       items: [
         { id: "request", title: "Request", items: [{ value: "200" }] },
         { id: "profiling", title: "", items: [{ value: "42 ms" }] },
-        { id: "asset", title: "Asset Bundles", items: [{ value: "3" }] },
+        {
+          id: "asset",
+          title: "Asset Bundles",
+          url: "/debug/view?panel=asset",
+          items: [{ value: "3" }],
+        },
         {
           id: "runtime",
           title: "Runtime",
           url: "/debug/view?panel=runtime",
-          items: [{ value: "Rapira" }],
+          items: [{ value: "Rapira" }, { label: "Requests", value: 42 }],
         },
       ],
     }),
@@ -187,7 +192,7 @@ test("the runtime chip follows the brand chips, ahead of the profiling chip", ()
 
   assert.deepEqual(
     Array.from(bar.children, (node) => node.getAttribute("title")).slice(2, 4),
-    ["Runtime", "profiling"],
+    ["Runtime: Rapira, Requests 42", "profiling"],
     "Order after the brand chips: runtime, profiling.",
   );
   assert.deepEqual(
@@ -200,6 +205,26 @@ test("the runtime chip follows the brand chips, ahead of the profiling chip", ()
   assert.ok(
     bar.children[2].getAttribute("data-debug-url").includes("panel=runtime"),
     "The chip must open the Runtime panel.",
+  );
+  assert.equal(
+    bar.children[2].textContent,
+    "RapiraRequests42",
+    "The chip must leave out its title.",
+  );
+  assert.equal(
+    bar.children[2].getAttribute("aria-label"),
+    "Runtime: Rapira, Requests 42",
+    "The accessible name must keep the title.",
+  );
+  assert.equal(
+    bar.querySelector('.panels > [title="Request"]').textContent,
+    "Request200",
+    "The other chips must keep their title.",
+  );
+  assert.deepEqual(
+    bar.querySelector('.panels > [title="Asset Bundles"]').getAttributeNames(),
+    ["class", "title", "href", "data-debug-url"],
+    "A visible title must name its link alone.",
   );
 });
 

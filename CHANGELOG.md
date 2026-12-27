@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.3.1 Under development
 
+- fix: show the toolbar Runtime chip without its title so the name is never cut, and put a plate behind runtime logos in the header.
+
 ## 0.3.0 December 26, 2026
 
 - feat!: add the Runtime panel, opened from a header chip and a pinned toolbar chip; the header PHP chip links to the PHP configuration.

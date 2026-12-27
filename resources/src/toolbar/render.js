@@ -345,15 +345,19 @@ export function isPanelActive(view, panel) {
   return false;
 }
 
-export function renderPanel(view, panel) {
+/**
+ * Renders one chip. `hideTitle` leaves out a title the icon already tells; the
+ * accessible name and the tooltip then carry it together with the metrics.
+ */
+export function renderPanel(view, panel, hideTitle) {
   var metrics = "";
   var items = panel.items || [];
   var panelUrl = normalizeToolbarUrl(panel.url);
   var panelElement = toolbarPanelContainerTag(panel);
   var rawTitle =
     typeof panel.title === "string" ? panel.title : panel.id || "Panel";
-  var hasTitle = rawTitle !== "";
-  var attrTitle = hasTitle ? rawTitle : panel.id || "Panel";
+  var hasTitle = rawTitle !== "" && !hideTitle;
+  var attrTitle = rawTitle !== "" ? rawTitle : panel.id || "Panel";
   var panelClass = isPanelActive(view, panel) ? " panel-active" : "";
 
   items.forEach(function (item) {
@@ -398,6 +402,16 @@ export function renderPanel(view, panel) {
       ">";
   });
 
+  if (hideTitle) {
+    attrTitle +=
+      ": " +
+      items
+        .map(function (item) {
+          return (item.label ? item.label + " " : "") + item.value;
+        })
+        .join(", ");
+  }
+
   var panelIcon = panel.icon ? iconHtml(view, panel.icon, "panel-icon") : "";
   var panelLabel =
     panelIcon +
@@ -421,10 +435,11 @@ export function renderPanel(view, panel) {
       "</a>";
   }
 
+  var labelAttribute = ' aria-label="' + escapeHtml(attrTitle) + '"';
   var panelAttributes =
     panelElement === "a"
-      ? panelLinkAttributes
-      : ' role="group" aria-label="' + escapeHtml(attrTitle) + '"';
+      ? panelLinkAttributes + (hideTitle ? labelAttribute : "")
+      : ' role="group"' + labelAttribute;
 
   return (
     "<" +
