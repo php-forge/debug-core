@@ -10,11 +10,11 @@ use PHPForge\Debug\Exception\Message;
 use PHPForge\Debug\Helper\SensitiveDataRedactor;
 use SensitiveParameter;
 
+use function array_key_first;
 use function array_map;
 use function array_reverse;
 use function explode;
 use function get_object_vars;
-use function implode;
 use function is_array;
 use function is_object;
 use function is_string;
@@ -23,8 +23,10 @@ use function mb_strcut;
 use function parse_str;
 use function preg_match;
 use function preg_match_all;
+use function preg_quote;
 use function preg_replace_callback;
 use function rawurlencode;
+use function str_contains;
 use function strcspn;
 use function strlen;
 use function strpos;
@@ -250,16 +252,10 @@ final readonly class CapturePolicy
             return $url;
         }
 
-        $pairs = explode('&', substr($withoutFragment, $queryPosition + 1));
-
-        foreach ($pairs as $index => $pair) {
-            $pairs[$index] = $this->redactQueryPair($pair);
-        }
-
         $query = preg_replace_callback(
             '/[^\x21-\x7E]/',
             static fn(array $byte): string => rawurlencode($byte[0]),
-            implode('&', $pairs),
+            $this->redactQuery(substr($withoutFragment, $queryPosition + 1)),
         );
 
         return substr($withoutFragment, 0, $queryPosition + 1) . $query . $fragment;
@@ -319,6 +315,21 @@ final readonly class CapturePolicy
     }
 
     /**
+     * Reads one query pair as PHP does.
+     *
+     * @param string $pair Pair as sent.
+     *
+     * @return array<array-key, mixed> Value under its key, or `[]` when PHP rejects the name.
+     */
+    private static function parsed(#[SensitiveParameter] string $pair): array
+    {
+        // PHP warns about a name nested too deep.
+        @parse_str($pair, $values);
+
+        return $values;
+    }
+
+    /**
      * Applies the same text rules to a scalar body and to the leaves of a bounded, key-redacted tree.
      */
     private function redactLeaves(#[SensitiveParameter] mixed $value): mixed
@@ -331,34 +342,104 @@ final readonly class CapturePolicy
     }
 
     /**
+     * Replaces the denied values of a query, keeping every other pair and every separator as sent.
+     *
+     * PHP reads several names as one key, such as `a.b` and `a_b`, so a name denied as sent also denies every other pair
+     * PHP reads into the same key.
+     *
+     * @param string $query Query string as sent, without its leading question mark.
+     *
+     * @return string Query string with the denied values replaced.
+     */
+    private function redactQuery(#[SensitiveParameter] string $query): string
+    {
+        // `ini_get` stays unimported so `MockerExtension` can swap it.
+        $separators = (string) ini_get('arg_separator.input');
+
+        // clients send `&` even when PHP does not split there and reads the rest as part of the value.
+        $splits = str_contains($separators, '&') ? [$separators] : [$separators, "&{$separators}"];
+
+        $denied = [];
+
+        foreach ($splits as $split) {
+            $query = self::replacePairs(
+                $query,
+                $split,
+                function (string $pair) use (&$denied): string {
+                    return $this->redactQueryPair($pair, $denied);
+                },
+            );
+        }
+
+        if ($denied === []) {
+            return $query;
+        }
+
+        foreach ($splits as $split) {
+            $query = self::replacePairs(
+                $query,
+                $split,
+                static fn(string $pair): string => isset($denied[array_key_first(self::parsed($pair)) ?? ''])
+                    ? self::withoutValue($pair)
+                    : $pair,
+            );
+        }
+
+        return $query;
+    }
+
+    /**
      * Replaces the value of one query pair when its name is denied.
      *
      * @param string $pair Pair as sent, with its name and value percent-encoded.
+     * @param array<array-key, true> $denied Keys PHP reads from the names denied as sent, completed by this pair.
      *
      * @return string Pair with its value replaced, or as sent.
      */
-    private function redactQueryPair(#[SensitiveParameter] string $pair): string
+    private function redactQueryPair(#[SensitiveParameter] string $pair, array &$denied): string
     {
-        $name = explode('=', $pair)[0];
+        $name = urldecode(explode('=', $pair)[0]);
+        $topLevel = explode('[', $name)[0];
 
-        $decoded = urldecode($name);
-        $topLevel = explode('[', $decoded)[0];
+        $values = self::parsed($pair);
 
-        $placeholder = urlencode(SensitiveDataRedactor::PLACEHOLDER);
+        $key = array_key_first($values);
 
-        if ($this->isSensitiveKey($topLevel)) {
-            return urlencode($topLevel) . "={$placeholder}";
+        $isTopLevelDenied = $this->isSensitiveKey($topLevel);
+
+        if ($isTopLevelDenied || $this->isSensitiveKey($name)) {
+            if ($key !== null) {
+                $denied[$key] = true;
+            }
+
+            return self::withoutValue($isTopLevelDenied ? urlencode($topLevel) : $pair);
         }
 
-        // PHP warns about a name nested too deep and reads nothing from its pair.
-        @parse_str($pair, $values);
+        $isRejected = $key === null && str_contains($pair, '=');
 
-        $rejected = $values === [] && $name !== $pair;
+        return $isRejected || $this->nestsDeniedKey($values) ? self::withoutValue($pair) : $pair;
+    }
 
-        // the name as sent, then the ones PHP reads, with underscores for dots and spaces, and every nested key.
-        return $rejected || $this->isSensitiveKey($decoded) || $this->nestsDeniedKey($values)
-            ? "{$name}={$placeholder}"
-            : $pair;
+    /**
+     * Rewrites each pair of a query, keeping the separators as sent.
+     *
+     * @param string $query Query string as sent.
+     * @param string $separators Characters that separate the pairs.
+     * @param Closure(string): string $replace Returns the text to show for a pair.
+     *
+     * @return string Rewritten query string.
+     */
+    private static function replacePairs(
+        #[SensitiveParameter]
+        string $query,
+        string $separators,
+        Closure $replace,
+    ): string {
+        return (string) preg_replace_callback(
+            '/[^' . preg_quote($separators, '/') . ']++/',
+            static fn(array $match): string => $replace($match[0]),
+            $query,
+        );
     }
 
     /**
@@ -410,5 +491,17 @@ final readonly class CapturePolicy
             $start,
             strcspn($text, ",;&\r\n", $start),
         ];
+    }
+
+    /**
+     * Replaces the value of a query pair, or adds the placeholder to a name without one.
+     *
+     * @param string $pair Pair as sent.
+     *
+     * @return string Name as sent and the placeholder.
+     */
+    private static function withoutValue(#[SensitiveParameter] string $pair): string
+    {
+        return explode('=', $pair)[0] . '=' . urlencode(SensitiveDataRedactor::PLACEHOLDER);
     }
 }
