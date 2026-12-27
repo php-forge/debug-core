@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.3.1 Under development
+## 0.3.1 December 26, 2026
 
 - fix: show the toolbar Runtime chip without its title so the name is never cut, and put a plate behind runtime logos in the header.
 
