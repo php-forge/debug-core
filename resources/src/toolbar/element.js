@@ -248,7 +248,7 @@ YiiDebugToolbar.prototype.render = function () {
       return p && p.id === id;
     });
 
-    return panel ? renderPanel(view, panel) : "";
+    return panel ? renderPanel(view, panel, id === "runtime") : "";
   });
   var split = splitToolbarPanels(items, pinnedPanelIds);
 

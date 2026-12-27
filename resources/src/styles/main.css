@@ -369,6 +369,26 @@
     color: var(--yii-debug-panel-muted);
   }
 
+  /**
+   * Plate behind a contributed logo, dark in both themes: the logo keeps one
+   * contrast in every state. The shadow draws its margin without moving the
+   * chip, and a logo that adapts to the theme picks its variant for dark.
+   */
+  .yii-debug-brand-icon:has(img) {
+    --plate: light-dark(
+      var(--yii-debug-panel-text),
+      var(--yii-debug-panel-surface-muted)
+    );
+
+    border-radius: 3px;
+    background: var(--plate);
+    box-shadow: 0 0 0 3px var(--plate);
+
+    img {
+      color-scheme: dark;
+    }
+  }
+
   .yii-debug-brand-label {
     color: var(--yii-debug-panel-muted);
     font-weight: 600;
