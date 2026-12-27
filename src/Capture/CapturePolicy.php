@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Capture;
 
+use Closure;
 use InvalidArgumentException;
 use PHPForge\Debug\Exception\Message;
 use PHPForge\Debug\Helper\SensitiveDataRedactor;
@@ -14,7 +15,6 @@ use function array_reverse;
 use function explode;
 use function get_object_vars;
 use function implode;
-use function in_array;
 use function is_array;
 use function is_object;
 use function is_string;
@@ -59,6 +59,12 @@ final readonly class CapturePolicy
     private const string QUOTED_VALUE_PATTERN = '~\G(["\'])(?:(?!\1)[^\\\\]|\\\\.)*+\1~s';
 
     /**
+     * Check telling whether a key is denied, with the rules already resolved.
+     *
+     * @var Closure(string): bool
+     */
+    private Closure $denies;
+    /**
      * PCRE patterns applied to complete original keys.
      *
      * @var list<string>
@@ -88,8 +94,12 @@ final readonly class CapturePolicy
 
         $this->sensitiveKeyPatterns = SensitiveDataRedactor::patterns($this->sensitiveKeys, $sensitiveKeyPatterns);
 
-        // One probe rejects an empty prefix or an invalid pattern at configuration time instead of on first capture.
-        $this->isSensitiveKey('');
+        // Resolving the rules here rejects an empty prefix or an invalid pattern before the first capture.
+        $this->denies = SensitiveDataRedactor::matcher(
+            $this->sensitiveKeys,
+            $this->sensitiveKeyPrefixes,
+            $this->sensitiveKeyPatterns,
+        );
     }
 
     /**
@@ -101,12 +111,7 @@ final readonly class CapturePolicy
      */
     public function isSensitiveKey(string $key): bool
     {
-        return SensitiveDataRedactor::isSensitiveKey(
-            $key,
-            $this->sensitiveKeys,
-            $this->sensitiveKeyPrefixes,
-            $this->sensitiveKeyPatterns,
-        );
+        return ($this->denies)($key);
     }
 
     /**
@@ -245,7 +250,17 @@ final readonly class CapturePolicy
             return $url;
         }
 
-        $query = $this->redactQuery(substr($withoutFragment, $queryPosition + 1));
+        $pairs = explode('&', substr($withoutFragment, $queryPosition + 1));
+
+        foreach ($pairs as $index => $pair) {
+            $pairs[$index] = $this->redactQueryPair($pair);
+        }
+
+        $query = preg_replace_callback(
+            '/[^\x21-\x7E]/',
+            static fn(array $byte): string => rawurlencode($byte[0]),
+            implode('&', $pairs),
+        );
 
         return substr($withoutFragment, 0, $queryPosition + 1) . $query . $fragment;
     }
@@ -286,6 +301,24 @@ final readonly class CapturePolicy
     }
 
     /**
+     * Returns whether the parsed values nest a denied key.
+     *
+     * @param array<array-key, mixed> $values Values PHP reads from a query pair.
+     *
+     * @return bool `true` when a key at any depth is denied; `false` otherwise.
+     */
+    private function nestsDeniedKey(#[SensitiveParameter] array $values): bool
+    {
+        foreach ($values as $key => $value) {
+            if ($this->isSensitiveKey((string) $key) || (is_array($value) && $this->nestsDeniedKey($value))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Applies the same text rules to a scalar body and to the leaves of a bounded, key-redacted tree.
      */
     private function redactLeaves(#[SensitiveParameter] mixed $value): mixed
@@ -298,60 +331,34 @@ final readonly class CapturePolicy
     }
 
     /**
-     * Replaces the value of every query pair whose name is denied.
+     * Replaces the value of one query pair when its name is denied.
      *
-     * @param string $query Query string as sent, without its leading question mark.
+     * @param string $pair Pair as sent, with its name and value percent-encoded.
      *
-     * @return string Query string with the denied values replaced.
+     * @return string Pair with its value replaced, or as sent.
      */
-    private function redactQuery(#[SensitiveParameter] string $query): string
+    private function redactQueryPair(#[SensitiveParameter] string $pair): string
     {
-        $pairs = explode('&', $query);
+        $name = explode('=', $pair)[0];
 
-        $names = array_map(static fn(string $pair): string => urldecode(explode('=', $pair)[0]), $pairs);
-        $topLevels = array_map(static fn(string $name): string => explode('[', $name)[0], $names);
+        $decoded = urldecode($name);
+        $topLevel = explode('[', $decoded)[0];
 
-        // PHP warns about a name nested too deep and reads nothing from its pair.
-        $values = [];
+        $placeholder = urlencode(SensitiveDataRedactor::PLACEHOLDER);
 
-        foreach ($pairs as $index => $pair) {
-            @parse_str($pair, $values[$index]);
+        if ($this->isSensitiveKey($topLevel)) {
+            return urlencode($topLevel) . "={$placeholder}";
         }
 
-        // the rules are resolved once for the whole query.
-        $denied = SensitiveDataRedactor::matchingKeys(
-            [...$names, ...$topLevels],
-            $this->sensitiveKeys,
-            $this->sensitiveKeyPrefixes,
-            $this->sensitiveKeyPatterns,
-        );
+        // PHP warns about a name nested too deep and reads nothing from its pair.
+        @parse_str($pair, $values);
 
-        $visible = array_map(
-            static function (string $pair, string $name, string $topLevel, array $value, mixed $safe) use ($denied): string {
-                $sent = explode('=', $pair)[0];
-                $placeholder = urlencode(SensitiveDataRedactor::PLACEHOLDER);
+        $rejected = $values === [] && $name !== $pair;
 
-                $rejected = $value === [] && $sent !== $pair;
-
-                return match (true) {
-                    in_array($topLevel, $denied, true) => urlencode($topLevel) . "={$placeholder}",
-                    // the name as sent, then the ones PHP reads, with underscores for dots and spaces, and every key.
-                    $rejected, in_array($name, $denied, true), $safe !== $value => "{$sent}={$placeholder}",
-                    default => $pair,
-                };
-            },
-            $pairs,
-            $names,
-            $topLevels,
-            $values,
-            $this->redact($values),
-        );
-
-        return (string) preg_replace_callback(
-            '/[^\x21-\x7E]/',
-            static fn(array $byte): string => rawurlencode($byte[0]),
-            implode('&', $visible),
-        );
+        // the name as sent, then the ones PHP reads, with underscores for dots and spaces, and every nested key.
+        return $rejected || $this->isSensitiveKey($decoded) || $this->nestsDeniedKey($values)
+            ? "{$name}={$placeholder}"
+            : $pair;
     }
 
     /**

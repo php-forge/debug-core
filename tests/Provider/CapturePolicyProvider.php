@@ -17,10 +17,13 @@ final class CapturePolicyProvider
      */
     public static function requestedUrls(): array
     {
+        $nested = 'user' . str_repeat('[x]', 12);
         $deep = 'user' . str_repeat('[x]', (int) ini_get('max_input_nesting_level')) . '[password]';
 
         return [
             'bytes outside a URL' => ["/a?q=caf\xC3\xA9 \xFF", '/a?q=caf%C3%A9%20%FF'],
+            'denied key nested deep' => ["/a?{$nested}[password]=secret", "/a?{$nested}[password]=%5Bredacted%5D"],
+            'name nested deep' => ["/a?{$nested}=1", "/a?{$nested}=1"],
             'dots in a name' => ['/a?a.b=1', '/a?a.b=1'],
             'empty query' => ['/a?', '/a?'],
             'encoded reserved characters' => ['/a?next=%2Fhome%3Fx%3D1&q=a+b%20c', '/a?next=%2Fhome%3Fx%3D1&q=a+b%20c'],

@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\Helper;
 
+use Closure;
 use InvalidArgumentException;
 use PHPForge\Debug\Exception\Message;
 use SensitiveParameter;
 
 use function array_fill_keys;
+use function array_filter;
 use function array_map;
+use function array_values;
 use function get_object_vars;
 use function is_array;
 use function is_object;
@@ -110,9 +113,27 @@ final class SensitiveDataRedactor
         array $sensitiveKeyPrefixes = [],
         array|null $sensitiveKeyPatterns = null,
     ): bool {
+        return self::matcher($sensitiveKeys, $sensitiveKeyPrefixes, $sensitiveKeyPatterns)($key);
+    }
+
+    /**
+     * Resolves a redaction rule set once, for a caller that checks many keys.
+     *
+     * @param list<string> $sensitiveKeys Exact key names to inspect.
+     * @param list<string> $sensitiveKeyPrefixes Literal key prefixes to inspect case-insensitively.
+     * @param list<string>|null $sensitiveKeyPatterns PCRE patterns applied to the complete original key. `null` uses
+     * defaults only with the default exact-key list; `[]` explicitly disables patterns.
+     *
+     * @return Closure(string): bool Check returning `true` when a key matches any configured rule.
+     */
+    public static function matcher(
+        array $sensitiveKeys = self::DEFAULT_KEYS,
+        array $sensitiveKeyPrefixes = [],
+        array|null $sensitiveKeyPatterns = null,
+    ): Closure {
         [$keyMap, $prefixes, $patterns] = self::rules($sensitiveKeys, $sensitiveKeyPrefixes, $sensitiveKeyPatterns);
 
-        return self::matches($key, $keyMap, $prefixes, $patterns);
+        return static fn(string $key): bool => self::matches($key, $keyMap, $prefixes, $patterns);
     }
 
     /**
@@ -132,17 +153,9 @@ final class SensitiveDataRedactor
         array $sensitiveKeyPrefixes = [],
         array|null $sensitiveKeyPatterns = null,
     ): array {
-        [$keyMap, $prefixes, $patterns] = self::rules($sensitiveKeys, $sensitiveKeyPrefixes, $sensitiveKeyPatterns);
+        $matches = self::matcher($sensitiveKeys, $sensitiveKeyPrefixes, $sensitiveKeyPatterns);
 
-        $matching = [];
-
-        foreach ($keys as $key) {
-            if (self::matches($key, $keyMap, $prefixes, $patterns)) {
-                $matching[] = $key;
-            }
-        }
-
-        return $matching;
+        return array_values(array_filter($keys, $matches));
     }
 
     /**
