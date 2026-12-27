@@ -558,8 +558,8 @@ final class CapturePolicyTest extends TestCase
             'Nested values and spaces encoded as plus signs must be masked.',
         );
         self::assertSame(
-            '/pay?filter[pin]=%5Bredacted%5D',
-            $policy->withAdditionalSensitiveKeys(['filter[pin]'])->redactUrl('/pay?filter[pin]=1234'),
+            '/pay?page=1&filter[pin]=%5Bredacted%5D',
+            $policy->withAdditionalSensitiveKeys(['filter[pin]'])->redactUrl('/pay?page=1&filter[pin]=1234'),
             'A bracketed name must be checked as sent.',
         );
         self::assertSame(

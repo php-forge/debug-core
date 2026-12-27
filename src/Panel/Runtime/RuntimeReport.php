@@ -161,11 +161,7 @@ final class RuntimeReport
         $sections = $this->accept($source, $facts, 'sections', ['array']);
 
         foreach (is_array($sections) ? $sections : [] as $title => $values) {
-            $this->addSection($source, $title, $values);
-
-            if ($own) {
-                $this->own[$title] = true;
-            }
+            $this->addSection($source, $title, $values, $own);
         }
 
         $tables = $this->accept($source, $facts, 'tables', ['array']);
@@ -278,8 +274,9 @@ final class RuntimeReport
      * @param string $source Name identifying the provider in a reported problem.
      * @param int|string $title Section title.
      * @param mixed $values Contributed section.
+     * @param bool $own Whether the runtime itself contributes the section.
      */
-    private function addSection(string $source, int|string $title, mixed $values): void
+    private function addSection(string $source, int|string $title, mixed $values, bool $own): void
     {
         if (is_array($values) === false) {
             $this->reject($source, "sections.{$title}", 'array', $values);
@@ -297,11 +294,17 @@ final class RuntimeReport
             }
         }
 
-        if ($accepted !== []) {
-            $this->sections[$title] = array_replace(
-                $this->sections[$title] ?? [],
-                $this->policy->redact($accepted),
-            );
+        if ($accepted === []) {
+            return;
+        }
+
+        $this->sections[$title] = array_replace(
+            $this->sections[$title] ?? [],
+            $this->policy->redact($accepted),
+        );
+
+        if ($own) {
+            $this->own[$title] = true;
         }
     }
 

@@ -54,7 +54,7 @@ use function count;
 use function explode;
 use function implode;
 use function json_encode;
-use function strtr;
+use function str_replace;
 
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
@@ -82,6 +82,14 @@ final class PanelRenderer
      */
     private const string CELL_PAYLOAD_CLASS = Css::CELL_MONO . ' ' . Css::CELL_PAYLOAD;
     /**
+     * Control character that starts each fact in a readout caption; no text a panel shows contains it.
+     */
+    private const string FACT_SEPARATOR = "\x1E";
+    /**
+     * Control character between the label and the value of such a fact.
+     */
+    private const string FACT_VALUE_SEPARATOR = "\x1F";
+    /**
      * Class list of a data grid laid out as a label and value overview.
      */
     private const string TABLE_COMPACT_CLASS = Css::TABLE . ' ' . Css::TABLE_MONO . ' ' . Css::TABLE_OVERVIEW;
@@ -105,8 +113,11 @@ final class PanelRenderer
      */
     public static function readoutCaption(string $caption, array $facts): string
     {
+        $caption = self::withoutSeparators($caption);
+
         foreach ($facts as [$label, $value]) {
-            $caption .= "\n" . self::singleLine($label) . "\t" . self::singleLine($value);
+            $caption .= self::FACT_SEPARATOR . self::withoutSeparators($label)
+                . self::FACT_VALUE_SEPARATOR . self::withoutSeparators($value);
         }
 
         return $caption;
@@ -728,13 +739,13 @@ final class PanelRenderer
     /**
      * Renders one fact of a readout card.
      *
-     * @param string $line Label and value as {@see self::readoutCaption()} joins them.
+     * @param string $fact Label and value as {@see self::readoutCaption()} joins them.
      *
      * @return Div Rendered fact.
      */
-    private static function readoutFact(string $line): Div
+    private static function readoutFact(string $fact): Div
     {
-        $parts = explode("\t", $line);
+        $parts = explode(self::FACT_VALUE_SEPARATOR, $fact);
 
         return Div::tag()->html(
             Dt::tag()->content("{$parts[0]}:"),
@@ -764,7 +775,7 @@ final class PanelRenderer
                     ->content($readout->value),
             ];
 
-            $facts = explode("\n", $readout->caption);
+            $facts = explode(self::FACT_SEPARATOR, $readout->caption);
 
             $caption = array_shift($facts);
 
@@ -829,18 +840,6 @@ final class PanelRenderer
                 $content,
             )
             ->render();
-    }
-
-    /**
-     * Replaces the line breaks and tabs of a text that must stay on one line.
-     *
-     * @param string $text Text to flatten.
-     *
-     * @return string Text without line breaks or tabs.
-     */
-    private static function singleLine(string $text): string
-    {
-        return strtr($text, "\r\n\t", '   ');
     }
 
     /**
@@ -941,4 +940,15 @@ final class PanelRenderer
         return $block->filterable ? self::filterScope($label, $html) : $html;
     }
 
+    /**
+     * Replaces the characters that delimit the facts of a readout caption.
+     *
+     * @param string $text Text to join into a caption.
+     *
+     * @return string Text without those characters.
+     */
+    private static function withoutSeparators(string $text): string
+    {
+        return str_replace([self::FACT_SEPARATOR, self::FACT_VALUE_SEPARATOR], ' ', $text);
+    }
 }

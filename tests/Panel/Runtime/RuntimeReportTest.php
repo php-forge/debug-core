@@ -370,6 +370,27 @@ final class RuntimeReportTest extends TestCase
         );
     }
 
+    public function testSectionsTheRuntimeLeavesEmptyStayWithTheApplication(): void
+    {
+        $report = self::report();
+
+        $report->addFacts('acme', static fn(): array => ['sections' => ['Pool' => ['Workers' => 3]]]);
+        $report->addFacts('runtime', static fn(): array => ['sections' => ['Pool' => []]], true);
+
+        $data = $report->data(false);
+
+        self::assertSame(
+            ['Pool' => ['Workers' => 3]],
+            $data['sections'],
+            'The section of the application must survive.',
+        );
+        self::assertSame(
+            [],
+            $data['own'],
+            'A section without values must not be taken from the application.',
+        );
+    }
+
     public function testThrowingProvidersAreReportedWithARedactedMessage(): void
     {
         $report = self::report();

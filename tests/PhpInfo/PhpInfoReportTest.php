@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace PHPForge\Debug\Tests\PhpInfo;
 
 use PHPForge\Debug\PhpInfo\{PhpInfoCompactModule, PhpInfoDataNormalizer, PhpInfoReport, PhpInfoTocEntry, PhpInfoView};
-use PHPUnit\Framework\Attributes\Group;
+use PHPForge\Debug\Tests\Provider\PhpInfoReportProvider;
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use PHPUnit\Framework\TestCase;
 
 use function array_keys;
@@ -41,12 +42,19 @@ final class PhpInfoReportTest extends TestCase
             . '<table><tr><td class="e">date.timezone</td><td class="v">UTC</td><td class="v">UTC</td></tr></table>';
         $tail = '<h2>Environment</h2><table><tr><td class="e">date.default_latitude</td></tr></table>';
 
+        $latitude = ini_get('date.default_latitude');
+
         $report = PhpInfoReport::complete($head . $tail);
 
         self::assertStringStartsWith(
             "{$head}<table><tr class=\"h\"><th>Directive</th><th>Local Value</th><th>Master Value</th></tr><tr>",
             $report,
             'The rest of the directives must follow the section in a table of their own.',
+        );
+        self::assertStringContainsString(
+            "<td class=\"e\">date.default_latitude</td><td class=\"v\">{$latitude}</td><td class=\"v\">{$latitude}</td>",
+            $report,
+            'Both values must be listed.',
         );
         self::assertStringEndsWith(
             "</table>{$tail}",
@@ -89,6 +97,79 @@ final class PhpInfoReportTest extends TestCase
             $report,
             PhpInfoReport::complete($report),
             'Another heading must not be taken for the one of an extension.',
+        );
+    }
+
+    public function testCompleteKeepsWhatSurroundsTheVariables(): void
+    {
+        $before = '<h1>PHP</h1><table></table>';
+        $after = '<h2>PHP License</h2><table></table>';
+
+        $report = PhpInfoReport::complete("{$before}<h2>PHP Variables</h2><table></table>{$after}");
+
+        self::assertStringStartsWith(
+            "{$before}<h2>PHP Variables</h2><table><tr class=\"h\">",
+            $report,
+            'The sections above must stay as they are.',
+        );
+        self::assertStringEndsWith(
+            "</td></tr></table>{$after}",
+            $report,
+            'The sections below must follow the table.',
+        );
+    }
+
+    /**
+     * @param string $report Report of a server API, in HTML or as text.
+     */
+    #[DataProviderExternal(PhpInfoReportProvider::class, 'reports')]
+    public function testCompleteRedactsTheDeniedKeysOfNestedVariables(string $report): void
+    {
+        $post = $_POST;
+
+        $_POST = [
+            'profile' => [
+                'name' => '<Ada>',
+                'account' => ['password' => 'nested-secret'],
+            ],
+        ];
+
+        try {
+            $html = PhpInfoReport::complete($report);
+        } finally {
+            $_POST = $post;
+        }
+
+        self::assertStringContainsString(
+            <<<'HTML'
+            <tr><td class="e">$_POST['profile']</td><td class="v"><pre>Array
+            (
+                [name] =&gt; &lt;Ada&gt;
+                [account] =&gt; Array
+                    (
+                        [password] =&gt; [redacted]
+                    )
+
+            )
+            </pre></td></tr>
+            HTML,
+            $html,
+            'Only the denied key may lose its value.',
+        );
+        self::assertStringNotContainsString(
+            'nested-secret',
+            $html,
+            'A nested credential must not reach the page.',
+        );
+        self::assertSame(
+            1,
+            substr_count($html, '<h2>PHP Variables</h2>'),
+            'The variables must be listed once.',
+        );
+        self::assertStringContainsString(
+            '</table><h2>PHP License</h2>',
+            $html,
+            'The next section must stay in place.',
         );
     }
 
@@ -152,8 +233,8 @@ final class PhpInfoReportTest extends TestCase
             $core,
             'Every directive of the core must be listed.',
         );
-        self::assertMatchesRegularExpression(
-            '%<td class="e">highlight.comment</td><td class="v">#[0-9A-F]{6}</td>%i',
+        self::assertStringContainsString(
+            '<td class="e">highlight.comment</td><td class="v">' . ini_get('highlight.comment') . '</td>',
             $core,
             'A value PHP wraps in markup must be read from the configuration.',
         );
@@ -298,7 +379,7 @@ final class PhpInfoReportTest extends TestCase
             'The merged request variables must be listed.',
         );
         self::assertStringContainsString(
-            "<td class=\"e\">\$_SERVER['PHPINFO_LIST']</td><td class=\"v\">Array\n(\n    [one] =&gt; &lt;b&gt;\n)</td>",
+            "<td class=\"e\">\$_SERVER['PHPINFO_LIST']</td><td class=\"v\"><pre>Array\n(\n    [one] =&gt; &lt;b&gt;\n)\n</pre></td>",
             $html,
             'A list must be printed and encoded.',
         );

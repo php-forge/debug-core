@@ -706,7 +706,8 @@ final class PanelRendererTest extends TestCase
             <dt>
             Queue &amp; pool:
             </dt> <dd>
-            &lt;b&gt;  one   line
+            &lt;b&gt; one
+            line
             </dd>
             </div>
             </dl>
@@ -714,18 +715,23 @@ final class PanelRendererTest extends TestCase
 
         self::assertStringContainsString(
             '<span class="yii-debug-readout-meta">1.2</span>' . $facts,
-            $render(PanelRenderer::readoutCaption('1.2', [['Queue & pool', "<b>\r\none\n\t line"]])),
+            $render(PanelRenderer::readoutCaption('1.2', [['Queue & pool', "<b>\x1Eone\nline"]])),
             'Every value must be encoded and stay in its fact.',
         );
         self::assertStringContainsString(
             '<span class="yii-debug-readout-value">Acme</span>' . $facts,
-            $render(PanelRenderer::readoutCaption('', [['Queue & pool', "<b>\r\none\n\t line"]])),
+            $render(PanelRenderer::readoutCaption('', [['Queue & pool', "<b>\x1Fone\nline"]])),
             'An empty caption must leave no element.',
         );
         self::assertStringContainsString(
-            '<dt>' . "\n" . 'second line:' . "\n" . '</dt> <dd>' . "\n" . '</dd>',
-            $render("first\nsecond line"),
-            'A line without a value must still be shown.',
+            "<span class=\"yii-debug-readout-meta\">1.2\nbuild\tlinux\tamd64\n</span>",
+            $render("1.2\nbuild\tlinux\tamd64\n"),
+            'A caption of several lines must stay whole.',
+        );
+        self::assertStringContainsString(
+            '<span class="yii-debug-readout-meta">1.2 beta x</span>' . $facts,
+            $render(PanelRenderer::readoutCaption("1.2\x1Ebeta\x1Fx", [['Queue & pool', "<b> one\nline"]])),
+            'The caption must not add facts of its own.',
         );
         self::assertStringNotContainsString(
             'yii-debug-readout-facts',

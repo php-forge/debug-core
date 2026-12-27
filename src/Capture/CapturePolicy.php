@@ -14,6 +14,7 @@ use function array_reverse;
 use function explode;
 use function get_object_vars;
 use function implode;
+use function in_array;
 use function is_array;
 use function is_object;
 use function is_string;
@@ -224,7 +225,8 @@ final readonly class CapturePolicy
      * Redacts sensitive values in a URL query string and keeps the rest of the URL as requested.
      *
      * Every name is checked as sent and as PHP reads it, which replaces its dots and spaces with underscores, together
-     * with each key it nests. Bytes a URL cannot hold are percent-encoded, so the result is always printable.
+     * with each key it nests. A value whose name PHP rejects is replaced too, because its keys cannot be checked. Bytes a
+     * URL cannot hold are percent-encoded, so the result is always printable.
      *
      * @param string $url URL to sanitize.
      *
@@ -243,9 +245,9 @@ final readonly class CapturePolicy
             return $url;
         }
 
-        $pairs = array_map($this->redactQueryPair(...), explode('&', substr($withoutFragment, $queryPosition + 1)));
+        $query = $this->redactQuery(substr($withoutFragment, $queryPosition + 1));
 
-        return substr($withoutFragment, 0, $queryPosition + 1) . implode('&', $pairs) . $fragment;
+        return substr($withoutFragment, 0, $queryPosition + 1) . $query . $fragment;
     }
 
     /**
@@ -296,34 +298,59 @@ final readonly class CapturePolicy
     }
 
     /**
-     * Replaces the value of one query pair when its name is denied.
+     * Replaces the value of every query pair whose name is denied.
      *
-     * @param string $pair Pair as sent, with its name and value percent-encoded.
+     * @param string $query Query string as sent, without its leading question mark.
      *
-     * @return string Pair with its value replaced, or as sent.
+     * @return string Query string with the denied values replaced.
      */
-    private function redactQueryPair(#[SensitiveParameter] string $pair): string
+    private function redactQuery(#[SensitiveParameter] string $query): string
     {
-        $name = explode('=', $pair)[0];
+        $pairs = explode('&', $query);
 
-        $decoded = urldecode($name);
-        $topLevel = explode('[', $decoded)[0];
+        $names = array_map(static fn(string $pair): string => urldecode(explode('=', $pair)[0]), $pairs);
+        $topLevels = array_map(static fn(string $name): string => explode('[', $name)[0], $names);
 
-        parse_str($pair, $parsed);
+        // PHP warns about a name nested too deep and reads nothing from its pair.
+        $values = [];
 
-        $placeholder = urlencode(SensitiveDataRedactor::PLACEHOLDER);
+        foreach ($pairs as $index => $pair) {
+            @parse_str($pair, $values[$index]);
+        }
 
-        $visible = match (true) {
-            $this->isSensitiveKey($topLevel) => urlencode($topLevel) . "={$placeholder}",
-            // the name as sent, then the ones PHP reads, with underscores for dots and spaces, and every nested key.
-            $this->isSensitiveKey($decoded), $this->redact($parsed) !== $parsed => "{$name}={$placeholder}",
-            default => $pair,
-        };
+        // the rules are resolved once for the whole query.
+        $denied = SensitiveDataRedactor::matchingKeys(
+            [...$names, ...$topLevels],
+            $this->sensitiveKeys,
+            $this->sensitiveKeyPrefixes,
+            $this->sensitiveKeyPatterns,
+        );
+
+        $visible = array_map(
+            static function (string $pair, string $name, string $topLevel, array $value, mixed $safe) use ($denied): string {
+                $sent = explode('=', $pair)[0];
+                $placeholder = urlencode(SensitiveDataRedactor::PLACEHOLDER);
+
+                $rejected = $value === [] && $sent !== $pair;
+
+                return match (true) {
+                    in_array($topLevel, $denied, true) => urlencode($topLevel) . "={$placeholder}",
+                    // the name as sent, then the ones PHP reads, with underscores for dots and spaces, and every key.
+                    $rejected, in_array($name, $denied, true), $safe !== $value => "{$sent}={$placeholder}",
+                    default => $pair,
+                };
+            },
+            $pairs,
+            $names,
+            $topLevels,
+            $values,
+            $this->redact($values),
+        );
 
         return (string) preg_replace_callback(
             '/[^\x21-\x7E]/',
             static fn(array $byte): string => rawurlencode($byte[0]),
-            $visible,
+            implode('&', $visible),
         );
     }
 

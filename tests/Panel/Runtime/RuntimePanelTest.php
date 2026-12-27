@@ -420,7 +420,11 @@ final class RuntimePanelTest extends TestCase
             [
                 new ReadoutEntry('Runtime', 'Acme', '1.2'),
                 new ReadoutEntry('Mode', 'Worker', 'process kept between requests'),
-                new ReadoutEntry('PHP', '—', "thread-safe build\nProcess ID\tshared by all threads"),
+                new ReadoutEntry(
+                    'PHP',
+                    '—',
+                    PanelRenderer::readoutCaption('thread-safe build', [['Process ID', 'shared by all threads']]),
+                ),
             ],
             array_slice($readouts, 0, 3),
             'The contributed version must replace the server API.',

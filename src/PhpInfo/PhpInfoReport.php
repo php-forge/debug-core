@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPForge\Debug\PhpInfo;
 
+use PHPForge\Debug\Helper\SensitiveDataRedactor;
 use ReflectionExtension;
 use UIAwesome\Html\Helper\Encode;
 
@@ -19,7 +20,7 @@ use function getenv;
 use function implode;
 use function in_array;
 use function ini_get_all;
-use function is_scalar;
+use function is_array;
 use function phpcredits;
 use function preg_split;
 use function print_r;
@@ -28,6 +29,7 @@ use function str_contains;
 use function str_replace;
 use function str_starts_with;
 use function strlen;
+use function strstr;
 use function strtolower;
 use function substr;
 use function trim;
@@ -75,9 +77,14 @@ final class PhpInfoReport
      * First line of the text report.
      */
     private const string TEXT_REPORT = "phpinfo()\n";
+    /**
+     * Heading of the section that lists the superglobals.
+     */
+    private const string VARIABLES_HEADING = '<h2>PHP Variables</h2>';
 
     /**
-     * Returns the report as HTML with every directive of the loaded extensions.
+     * Returns the report as HTML with every directive of the loaded extensions and without the denied values that the
+     * superglobals nest.
      *
      * @param string $output Output of {@see phpinfo()}, in HTML or as text.
      *
@@ -85,7 +92,7 @@ final class PhpInfoReport
      */
     public static function complete(string $output): string
     {
-        $html = str_starts_with($output, self::TEXT_REPORT) ? self::fromText($output) : $output;
+        $html = str_starts_with($output, self::TEXT_REPORT) ? self::fromText($output) : self::replaceVariables($output);
 
         foreach (get_loaded_extensions() as $extension) {
             $html = self::addMissingDirectives($html, $extension);
@@ -241,30 +248,12 @@ final class PhpInfoReport
             $html .= self::module($extension);
         }
 
-        $variables = [
-            '_REQUEST' => $_REQUEST,
-            '_GET' => $_GET,
-            '_POST' => $_POST,
-            '_FILES' => $_FILES,
-            '_COOKIE' => $_COOKIE,
-            '_SERVER' => $_SERVER,
-            '_ENV' => $_ENV,
-        ];
-
-        $rows = [];
-
-        foreach ($variables as $variable => $values) {
-            foreach ($values as $key => $value) {
-                $rows["\${$variable}['{$key}']"] = $value;
-            }
-        }
-
         $license = self::captured(static fn(): bool => \phpinfo(INFO_LICENSE));
         $credits = self::captured(static fn(): bool => phpcredits());
 
         return $html
-            . self::variables('Environment', getenv())
-            . self::variables('PHP Variables', $rows)
+            . self::variables('<h2>Environment</h2>', getenv())
+            . self::superglobals()
             . '<h2>PHP License</h2>' . self::tables(self::blocks((string) \preg_replace(self::LICENSE_TITLE, '', $license)))
             . '<h2>PHP Credits</h2>' . self::tables(self::sectionBlocks($credits, 'PHP Credits'));
     }
@@ -361,6 +350,27 @@ final class PhpInfoReport
     }
 
     /**
+     * Replaces the superglobals PHP lists in an HTML report, whose nested values it prints as text.
+     *
+     * @param string $html Report in HTML.
+     *
+     * @return string Report, unchanged when it lists no superglobals.
+     */
+    private static function replaceVariables(string $html): string
+    {
+        $before = strstr($html, self::VARIABLES_HEADING, true);
+
+        if ($before === false) {
+            return $html;
+        }
+
+        // PHP encodes the values, so the first closing tag ends the table.
+        $rest = (string) strstr(substr($html, strlen($before)), '</table>');
+
+        return $before . self::superglobals() . substr($rest, strlen('</table>'));
+    }
+
+    /**
      * Renders a row with the classes {@see phpinfo()} gives to names and values.
      *
      * @param list<string> $cells Cell texts, the name first.
@@ -374,9 +384,7 @@ final class PhpInfoReport
         $html = "<td class=\"e\">{$name}</td>";
 
         foreach ($cells as $cell) {
-            $value = trim($cell);
-
-            $html .= '<td class="v">' . ($value === '' ? '<i>no value</i>' : Encode::content($value)) . '</td>';
+            $html .= '<td class="v">' . self::value($cell) . '</td>';
         }
 
         return "<tr>{$html}</tr>";
@@ -414,13 +422,41 @@ final class PhpInfoReport
         foreach ($lines as $line) {
             $cells = explode(' => ', $line);
 
-            // PHP wraps the values of the highlighting directives in markup.
-            if ($cells[0] === $name && count($cells) === 3 && !str_contains($line, '<span')) {
+            // PHP wraps the values of the highlighting directives in markup, whose tag depends on the version.
+            if ($cells[0] === $name && count($cells) === 3 && !str_contains($line, '</')) {
                 return [$cells[1], $cells[2]];
             }
         }
 
         return null;
+    }
+
+    /**
+     * Lists the superglobals in the order of PHP, with the values of their denied keys replaced at any depth.
+     *
+     * @return string Heading and table.
+     */
+    private static function superglobals(): string
+    {
+        $variables = [
+            '_REQUEST' => $_REQUEST,
+            '_GET' => $_GET,
+            '_POST' => $_POST,
+            '_FILES' => $_FILES,
+            '_COOKIE' => $_COOKIE,
+            '_SERVER' => $_SERVER,
+            '_ENV' => $_ENV,
+        ];
+
+        $rows = [];
+
+        foreach ($variables as $variable => $values) {
+            foreach (SensitiveDataRedactor::redact($values) as $key => $value) {
+                $rows["\${$variable}['{$key}']"] = $value;
+            }
+        }
+
+        return self::variables(self::VARIABLES_HEADING, $rows);
     }
 
     /**
@@ -471,21 +507,39 @@ final class PhpInfoReport
     }
 
     /**
+     * Renders a value as {@see phpinfo()} does.
+     *
+     * @param string $value Value text.
+     *
+     * @return string Encoded value, or the mark of an empty one.
+     */
+    private static function value(string $value): string
+    {
+        $text = trim($value);
+
+        return $text === '' ? '<i>no value</i>' : Encode::content($text);
+    }
+
+    /**
      * Renders a section of variables.
      *
-     * @param string $title Section title.
+     * @param string $heading Section heading in HTML.
      * @param array<array-key, mixed> $variables Values indexed by name.
      *
      * @return string Heading and table.
      */
-    private static function variables(string $title, array $variables): string
+    private static function variables(string $heading, array $variables): string
     {
         $rows = '';
 
         foreach ($variables as $name => $value) {
-            $rows .= self::row([(string) $name, is_scalar($value) ? (string) $value : print_r($value, true)]);
+            $text = print_r($value, true);
+
+            $rows .= '<tr><td class="e">' . Encode::content((string) $name) . '</td><td class="v">'
+                . (is_array($value) ? '<pre>' . Encode::content($text) . '</pre>' : self::value($text))
+                . '</td></tr>';
         }
 
-        return "<h2>{$title}</h2><table><tr class=\"h\"><th>Variable</th><th>Value</th></tr>{$rows}</table>";
+        return "{$heading}<table><tr class=\"h\"><th>Variable</th><th>Value</th></tr>{$rows}</table>";
     }
 }
