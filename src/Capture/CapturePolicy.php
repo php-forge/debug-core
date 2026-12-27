@@ -9,13 +9,11 @@ use PHPForge\Debug\Exception\Message;
 use PHPForge\Debug\Helper\SensitiveDataRedactor;
 use SensitiveParameter;
 
-use function array_key_first;
-use function array_keys;
 use function array_map;
 use function array_reverse;
 use function explode;
 use function get_object_vars;
-use function http_build_query;
+use function implode;
 use function is_array;
 use function is_object;
 use function is_string;
@@ -24,13 +22,15 @@ use function mb_strcut;
 use function parse_str;
 use function preg_match;
 use function preg_match_all;
+use function preg_replace_callback;
+use function rawurlencode;
 use function strcspn;
 use function strlen;
 use function strpos;
-use function strval;
 use function substr;
 use function substr_replace;
 use function urldecode;
+use function urlencode;
 
 use const PREG_OFFSET_CAPTURE;
 use const PREG_SET_ORDER;
@@ -221,10 +221,10 @@ final readonly class CapturePolicy
     }
 
     /**
-     * Redacts sensitive values in a URL query string without changing the URL outside its query component.
+     * Redacts sensitive values in a URL query string and keeps the rest of the URL as requested.
      *
-     * Each top-level key is checked as sent, before PHP replaces its dots and spaces with underscores, and the decoded
-     * query is then redacted recursively like any value tree. The rebuilt query uses PHP's canonical key names.
+     * Every name is checked as sent and as PHP reads it, which replaces its dots and spaces with underscores, together
+     * with each key it nests. Bytes a URL cannot hold are percent-encoded, so the result is always printable.
      *
      * @param string $url URL to sanitize.
      *
@@ -243,21 +243,9 @@ final readonly class CapturePolicy
             return $url;
         }
 
-        $rawQuery = substr($withoutFragment, $queryPosition + 1);
+        $pairs = array_map($this->redactQueryPair(...), explode('&', substr($withoutFragment, $queryPosition + 1)));
 
-        $sensitiveKeys = $this->sensitiveQueryKeys($rawQuery);
-
-        $query = [];
-
-        parse_str($rawQuery, $query);
-
-        foreach ($sensitiveKeys as $key) {
-            $query[$key] = SensitiveDataRedactor::PLACEHOLDER;
-        }
-
-        return substr($withoutFragment, 0, $queryPosition + 1)
-            . http_build_query($this->redact($query))
-            . $fragment;
+        return substr($withoutFragment, 0, $queryPosition + 1) . implode('&', $pairs) . $fragment;
     }
 
     /**
@@ -308,53 +296,35 @@ final readonly class CapturePolicy
     }
 
     /**
-     * Returns the top-level query keys, as PHP names them, whose original name is sensitive.
+     * Replaces the value of one query pair when its name is denied.
      *
-     * Each name is checked as sent and, for a bracketed name, also without its brackets, because PHP replaces the dots
-     * and spaces of a top-level name with underscores when it decodes the query.
+     * @param string $pair Pair as sent, with its name and value percent-encoded.
      *
-     * @param string $rawQuery Query string without its leading question mark.
-     *
-     * @return list<int|string> Decoded top-level keys to replace as a whole.
+     * @return string Pair with its value replaced, or as sent.
      */
-    private function sensitiveQueryKeys(#[SensitiveParameter] string $rawQuery): array
+    private function redactQueryPair(#[SensitiveParameter] string $pair): string
     {
-        $pairs = [];
+        $name = explode('=', $pair)[0];
 
-        foreach (explode('&', $rawQuery) as $pair) {
-            $separator = strpos($pair, '=');
-            $name = urldecode($separator === false ? $pair : substr($pair, 0, $separator));
-            $bracket = strpos($name, '[');
+        $decoded = urldecode($name);
+        $topLevel = explode('[', $decoded)[0];
 
-            $pairs[$name] = $pair;
+        parse_str($pair, $parsed);
 
-            if ($bracket !== false) {
-                $pairs[substr($name, 0, $bracket)] = $pair;
-            }
-        }
+        $placeholder = urlencode(SensitiveDataRedactor::PLACEHOLDER);
 
-        $sensitiveNames = SensitiveDataRedactor::matchingKeys(
-            array_map(strval(...), array_keys($pairs)),
-            $this->sensitiveKeys,
-            $this->sensitiveKeyPrefixes,
-            $this->sensitiveKeyPatterns,
+        $visible = match (true) {
+            $this->isSensitiveKey($topLevel) => urlencode($topLevel) . "={$placeholder}",
+            // the name as sent, then the ones PHP reads, with underscores for dots and spaces, and every nested key.
+            $this->isSensitiveKey($decoded), $this->redact($parsed) !== $parsed => "{$name}={$placeholder}",
+            default => $pair,
+        };
+
+        return (string) preg_replace_callback(
+            '/[^\x21-\x7E]/',
+            static fn(array $byte): string => rawurlencode($byte[0]),
+            $visible,
         );
-
-        $keys = [];
-
-        foreach ($sensitiveNames as $name) {
-            $canonical = [];
-
-            parse_str($pairs[$name] ?? '', $canonical);
-
-            $key = array_key_first($canonical);
-
-            if ($key !== null) {
-                $keys[] = $key;
-            }
-        }
-
-        return $keys;
     }
 
     /**

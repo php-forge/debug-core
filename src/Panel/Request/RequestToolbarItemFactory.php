@@ -32,9 +32,11 @@ final class RequestToolbarItemFactory
 
         $statusClass = Vocabulary::statusClass($statusCode);
 
-        $items[] = ToolbarItem::create((string) $statusCode)
+        $label = $statusCode === 0 ? 'unknown' : trim("{$statusCode} {$statusText}");
+
+        $items[] = ToolbarItem::create($statusCode === 0 ? '–' : (string) $statusCode)
             ->withStatus($statusClass === 'none' ? 'default' : "status-{$statusClass}")
-            ->withTitle(trim("Status code: {$statusCode} {$statusText}"))
+            ->withTitle("Status code: {$label}")
             ->withId('status');
 
         return $items;

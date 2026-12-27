@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PHPForge\Debug\Tests\Provider;
+
+/**
+ * Data provider for {@see \PHPForge\Debug\Tests\Capture\CapturePolicyTest} test cases.
+ */
+final class CapturePolicyProvider
+{
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function requestedUrls(): array
+    {
+        return [
+            'bytes outside a URL' => ["/a?q=caf\xC3\xA9 \xFF", '/a?q=caf%C3%A9%20%FF'],
+            'dots in a name' => ['/a?a.b=1', '/a?a.b=1'],
+            'empty query' => ['/a?', '/a?'],
+            'encoded reserved characters' => ['/a?next=%2Fhome%3Fx%3D1&q=a+b%20c', '/a?next=%2Fhome%3Fx%3D1&q=a+b%20c'],
+            'list without indexes' => ['/a?ids[]=1&ids%5B%5D=2', '/a?ids[]=1&ids%5B%5D=2'],
+            'name denied once PHP reads it' => ['/a?api.key=secret', '/a?api.key=%5Bredacted%5D'],
+            'name without a value' => ['/a?flag&b=', '/a?flag&b='],
+            'nested name under a denied one' => ['/a?token[secret]=1', '/a?token=%5Bredacted%5D'],
+            'repeated name' => ['/a?x=1&x=2', '/a?x=1&x=2'],
+            'value with an equals sign' => ['/a?x=1=2&token=a=b', '/a?x=1=2&token=%5Bredacted%5D'],
+        ];
+    }
+}

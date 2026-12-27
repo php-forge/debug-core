@@ -297,6 +297,10 @@ final class Css
      */
     public const string READOUT_CARD = 'yii-debug-readout-card';
     /**
+     * Label and value pairs listed under the qualifier of a readout card.
+     */
+    public const string READOUT_FACTS = 'yii-debug-readout-facts';
+    /**
      * Row of headline readout cards.
      */
     public const string READOUT_GRID = 'yii-debug-readout-grid';
@@ -484,7 +488,7 @@ final class Css
      */
     public static function row(string $variant): string
     {
-        return 'yii-debug-row-' . $variant;
+        return "yii-debug-row-{$variant}";
     }
 
     /**
@@ -517,7 +521,7 @@ final class Css
      */
     public static function status(string $variant): string
     {
-        return 'yii-debug-status-' . $variant;
+        return "yii-debug-status-{$variant}";
     }
 
     /**
@@ -530,7 +534,7 @@ final class Css
      */
     public static function summaryStat(string $variant): string
     {
-        return 'yii-debug-grid-summary-stat-' . $variant;
+        return "yii-debug-grid-summary-stat-{$variant}";
     }
 
     /**
@@ -543,6 +547,6 @@ final class Css
      */
     public static function verb(string $verb): string
     {
-        return 'yii-debug-verb-' . $verb;
+        return "yii-debug-verb-{$verb}";
     }
 }

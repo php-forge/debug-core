@@ -182,7 +182,7 @@ enum RuntimeMessage: string
     /**
      * `sprintf()` template of a process ID that identifies no single worker.
      */
-    case PROCESS_ID_SHARED = '%s (shared by all threads)';
+    case PROCESS_ID_SHARED = 'shared by all threads';
 
     /**
      * Fact label of the HTTP version PHP received.

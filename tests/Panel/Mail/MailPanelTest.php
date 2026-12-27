@@ -6,6 +6,7 @@ namespace PHPForge\Debug\Tests\Panel\Mail;
 
 use PHPForge\Debug\{ColumnStyle, PanelView, Tone};
 use PHPForge\Debug\Panel\Mail\{MailPanel, MailSnapshot};
+use PHPForge\Debug\Panel\PanelRenderer;
 use PHPForge\Debug\Presenter\{DisclosureBlock, ParagraphBlock, ToolbarMetric};
 use PHPForge\Debug\Tests\Support\PanelViewAccessors;
 use PHPUnit\Framework\Attributes\Group;
@@ -13,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 
 use function array_keys;
 use function date;
+use function rawurlencode;
 
 /**
  * Unit tests for {@see MailPanel} covering metadata, the summary table, and the per-message detail groups.
@@ -27,6 +29,19 @@ final class MailPanelTest extends TestCase
      * @var int Capture timestamp shared by the populated messages.
      */
     private const int TIME = 1_757_700_000;
+
+    public function testDetailLinksTheStoredFileToTheAddressOfTheHost(): void
+    {
+        $data = MailSnapshot::capture([['file' => 'message 1.eml', 'subject' => 'Hello']])->jsonSerialize();
+
+        $panel = new MailPanel(static fn(string $file): string => '/debug/download-mail?file=' . rawurlencode($file));
+
+        self::assertStringContainsString(
+            '<a href="/debug/download-mail?file=message%201.eml">message 1.eml</a>',
+            PanelRenderer::render('Mail', $panel->present($data)),
+            'The file name must open the download.',
+        );
+    }
 
     public function testEmptyCaptureExplainsTheMissingMessages(): void
     {

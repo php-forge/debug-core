@@ -49,9 +49,12 @@ use UIAwesome\Html\Sectioning\{Article, Section};
 use UIAwesome\Html\Table\{Td, Th, Tr};
 
 use function array_map;
+use function array_shift;
 use function count;
+use function explode;
 use function implode;
 use function json_encode;
+use function strtr;
 
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
@@ -65,6 +68,11 @@ use const JSON_UNESCAPED_UNICODE;
  */
 final class PanelRenderer
 {
+    /**
+     * Mark of a section rendered as a collapsed disclosure, which suits long content such as a table of workers.
+     */
+    public const string MARK_COLLAPSED = '+';
+
     /**
      * Class list of a cell holding a short machine name that must stay on one line.
      */
@@ -86,6 +94,23 @@ final class PanelRenderer
      * @param Trace $trace Renderer applied to every captured source frame.
      */
     private function __construct(private Trace $trace) {}
+
+    /**
+     * Joins a readout caption with the facts its card lists under it, since a readout carries a single caption.
+     *
+     * @param string $caption Qualifier shown under the value, or `''` to omit it.
+     * @param list<array{string, string}> $facts Label and value pairs in display order.
+     *
+     * @return string Caption that {@see self::render()} splits again.
+     */
+    public static function readoutCaption(string $caption, array $facts): string
+    {
+        foreach ($facts as [$label, $value]) {
+            $caption .= "\n" . self::singleLine($label) . "\t" . self::singleLine($value);
+        }
+
+        return $caption;
+    }
 
     /**
      * Renders one panel description through the existing debugger frontend.
@@ -701,6 +726,24 @@ final class PanelRenderer
     }
 
     /**
+     * Renders one fact of a readout card.
+     *
+     * @param string $line Label and value as {@see self::readoutCaption()} joins them.
+     *
+     * @return Div Rendered fact.
+     */
+    private static function readoutFact(string $line): Div
+    {
+        $parts = explode("\t", $line);
+
+        return Div::tag()->html(
+            Dt::tag()->content("{$parts[0]}:"),
+            ' ',
+            Dd::tag()->content($parts[1] ?? ''),
+        );
+    }
+
+    /**
      * Renders the row of headline readout cards.
      *
      * @param ReadoutsBlock $block Validated readout row.
@@ -721,10 +764,20 @@ final class PanelRenderer
                     ->content($readout->value),
             ];
 
-            if ($readout->caption !== '') {
+            $facts = explode("\n", $readout->caption);
+
+            $caption = array_shift($facts);
+
+            if ($caption !== '') {
                 $parts[] = Span::tag()
                     ->class(Css::READOUT_META)
-                    ->content($readout->caption);
+                    ->content($caption);
+            }
+
+            if ($facts !== []) {
+                $parts[] = Dl::tag()
+                    ->class(Css::READOUT_FACTS)
+                    ->html(...array_map(self::readoutFact(...), $facts));
             }
 
             $cards[] = Article::tag()
@@ -747,6 +800,12 @@ final class PanelRenderer
      */
     private function section(SectionBlock $block): string
     {
+        $content = $this->blocks($block->content->blocks());
+
+        if ($block->mark === self::MARK_COLLAPSED) {
+            return Disclosure::render($block->title, $content, count: $block->count);
+        }
+
         $title = [
             Span::tag()
                 ->class(Css::SECTION_MARK)
@@ -767,9 +826,21 @@ final class PanelRenderer
                 H2::tag()
                     ->class(Css::SECTION_TITLE)
                     ->html(...$title),
-                $this->blocks($block->content->blocks()),
+                $content,
             )
             ->render();
+    }
+
+    /**
+     * Replaces the line breaks and tabs of a text that must stay on one line.
+     *
+     * @param string $text Text to flatten.
+     *
+     * @return string Text without line breaks or tabs.
+     */
+    private static function singleLine(string $text): string
+    {
+        return strtr($text, "\r\n\t", '   ');
     }
 
     /**

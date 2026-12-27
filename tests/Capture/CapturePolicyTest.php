@@ -8,7 +8,8 @@ use InvalidArgumentException;
 use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Exception\Message;
 use PHPForge\Debug\Helper\SensitiveDataRedactor;
-use PHPUnit\Framework\Attributes\Group;
+use PHPForge\Debug\Tests\Provider\CapturePolicyProvider;
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -542,27 +543,32 @@ final class CapturePolicyTest extends TestCase
         $policy = (new CapturePolicy())->withAdditionalSensitiveKeys(['billing.pin', 'card number']);
 
         self::assertSame(
-            '/pay?billing_pin=%5Bredacted%5D&page=1&a_b=kept#done',
+            '/pay?billing.pin=%5Bredacted%5D&page=1&a.b=kept#done',
             $policy->redactUrl('/pay?billing.pin=CANARY&page=1&a.b=kept#done'),
             'A dotted key must be checked as sent.',
         );
         self::assertSame(
-            '/pay?billing_pin=%5Bredacted%5D',
+            '/pay?billing.pin=%5Bredacted%5D&billing.pin=%5Bredacted%5D',
             $policy->redactUrl('/pay?billing%2Epin=ONE&billing.pin=TWO'),
             'Encoded and repeated spellings must be masked.',
         );
         self::assertSame(
-            '/pay?billing_pin=%5Bredacted%5D&card_number=%5Bredacted%5D',
+            '/pay?billing.pin=%5Bredacted%5D&card+number=%5Bredacted%5D',
             $policy->redactUrl('/pay?billing.pin[last]=1234&card+number=5555'),
             'Nested values and spaces encoded as plus signs must be masked.',
         );
         self::assertSame(
-            '/pay?billing_pin=%5Bredacted%5D&page=1',
+            '/pay?filter[pin]=%5Bredacted%5D',
+            $policy->withAdditionalSensitiveKeys(['filter[pin]'])->redactUrl('/pay?filter[pin]=1234'),
+            'A bracketed name must be checked as sent.',
+        );
+        self::assertSame(
+            '/pay?billing.pin=%5Bredacted%5D&&page=1',
             $policy->redactUrl('/pay?billing.pin&&page=1'),
             'A key without a value and an empty pair must be handled.',
         );
         self::assertSame(
-            '/pay?user%5Bpassword%5D=%5Bredacted%5D&user%5Bname%5D=kept',
+            '/pay?user[password]=%5Bredacted%5D&user[name]=kept',
             $policy->redactUrl('/pay?user[password]=CANARY&user[name]=kept'),
             'Nested keys must keep their recursive redaction.',
         );
@@ -571,9 +577,23 @@ final class CapturePolicyTest extends TestCase
     public function testRedactUrlKeepsNumericQueryKeysWhileRedactingSensitiveOnes(): void
     {
         self::assertSame(
-            '/orders?123=first&password=%5Bredacted%5D&7%5Btoken%5D=%5Bredacted%5D',
+            '/orders?123=first&password=%5Bredacted%5D&7[token]=%5Bredacted%5D',
             (new CapturePolicy())->redactUrl('/orders?123=first&password=second&7[token]=third'),
             'Numeric query keys must be checked like any other key without stopping the redaction.',
+        );
+    }
+
+    /**
+     * @param string $url Requested URL.
+     * @param string $expected URL shown by the debugger.
+     */
+    #[DataProviderExternal(CapturePolicyProvider::class, 'requestedUrls')]
+    public function testRedactUrlKeepsTheUrlAsRequested(string $url, string $expected): void
+    {
+        self::assertSame(
+            $expected,
+            (new CapturePolicy())->redactUrl($url),
+            'Only denied values may change.',
         );
     }
 
