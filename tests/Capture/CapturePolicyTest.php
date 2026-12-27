@@ -8,18 +8,8 @@ use InvalidArgumentException;
 use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Exception\Message;
 use PHPForge\Debug\Helper\SensitiveDataRedactor;
-use PHPForge\Debug\Tests\Provider\CapturePolicyProvider;
-use PHPForge\Debug\Tests\Support\ParsedUrlRedactor;
-use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
-use Xepozz\InternalMocker\MockerState;
-
-use function dirname;
-use function proc_close;
-use function proc_open;
-use function stream_get_contents;
-
-use const PHP_BINARY;
 
 /**
  * Unit tests for {@see CapturePolicy} covering default redaction and persistent-body limits.
@@ -552,119 +542,38 @@ final class CapturePolicyTest extends TestCase
         $policy = (new CapturePolicy())->withAdditionalSensitiveKeys(['billing.pin', 'card number']);
 
         self::assertSame(
-            '/pay?billing.pin=%5Bredacted%5D&page=1&a.b=kept#done',
+            '/pay?billing_pin=%5Bredacted%5D&page=1&a_b=kept#done',
             $policy->redactUrl('/pay?billing.pin=CANARY&page=1&a.b=kept#done'),
             'A dotted key must be checked as sent.',
         );
         self::assertSame(
-            '/pay?billing.pin=%5Bredacted%5D&billing.pin=%5Bredacted%5D',
+            '/pay?billing_pin=%5Bredacted%5D',
             $policy->redactUrl('/pay?billing%2Epin=ONE&billing.pin=TWO'),
             'Encoded and repeated spellings must be masked.',
         );
         self::assertSame(
-            '/pay?billing.pin=%5Bredacted%5D&card+number=%5Bredacted%5D',
+            '/pay?billing_pin=%5Bredacted%5D&card_number=%5Bredacted%5D',
             $policy->redactUrl('/pay?billing.pin[last]=1234&card+number=5555'),
             'Nested values and spaces encoded as plus signs must be masked.',
         );
         self::assertSame(
-            '/pay?page=1&filter[pin]=%5Bredacted%5D',
-            $policy->withAdditionalSensitiveKeys(['filter[pin]'])->redactUrl('/pay?page=1&filter[pin]=1234'),
-            'A bracketed name must be checked as sent.',
-        );
-        self::assertSame(
-            '/pay?billing.pin=%5Bredacted%5D&&page=1',
+            '/pay?billing_pin=%5Bredacted%5D&page=1',
             $policy->redactUrl('/pay?billing.pin&&page=1'),
             'A key without a value and an empty pair must be handled.',
         );
         self::assertSame(
-            '/pay?user[password]=%5Bredacted%5D&user[name]=kept',
+            '/pay?user%5Bpassword%5D=%5Bredacted%5D&user%5Bname%5D=kept',
             $policy->redactUrl('/pay?user[password]=CANARY&user[name]=kept'),
             'Nested keys must keep their recursive redaction.',
-        );
-    }
-
-    /**
-     * @param CapturePolicy $policy Policy whose rules are compared.
-     */
-    #[DataProviderExternal(CapturePolicyProvider::class, 'rules')]
-    public function testRedactUrlHidesEveryValueTheParsedQueryHid(CapturePolicy $policy): void
-    {
-        self::assertSame(
-            [],
-            (new ParsedUrlRedactor($policy))->exposed('&'),
-            'Keeping the URL as requested must not show a value that was hidden.',
-        );
-    }
-
-    /**
-     * @param string $separators Separators PHP accepts.
-     */
-    #[DataProviderExternal(CapturePolicyProvider::class, 'separatorSettings')]
-    public function testRedactUrlHidesEveryValueTheParsedQueryHidWithOtherSeparators(string $separators): void
-    {
-        $process = proc_open(
-            [
-                PHP_BINARY,
-                '-d',
-                "arg_separator.input={$separators}",
-                dirname(__DIR__) . '/Support/compare-url-redaction.php',
-            ],
-            [
-                1 => [
-                    'pipe',
-                    'w',
-                ],
-            ],
-            $pipes,
-        );
-
-        self::assertIsResource($process, 'The comparison must start.');
-
-        $output = stream_get_contents($pipes[1] ?? self::fail('The comparison must write its result.'));
-
-        proc_close($process);
-
-        self::assertSame(
-            "compared {$separators} /a?q=1&password=%5Bredacted%5D;x=1",
-            $output,
-            'Keeping the URL as requested must not show a value that was hidden.',
-        );
-    }
-
-    /**
-     * @param string $url Requested URL.
-     * @param string $expected URL shown by the debugger.
-     */
-    #[DataProviderExternal(CapturePolicyProvider::class, 'aliases')]
-    public function testRedactUrlHidesTheNamesPhpReadsAsADeniedOne(string $url, string $expected): void
-    {
-        self::assertSame(
-            $expected,
-            (new CapturePolicy())->withAdditionalSensitiveKeys(['billing.pin', '7[pin]'])->redactUrl($url),
-            'A name denied as sent must deny every name PHP reads as the same key.',
         );
     }
 
     public function testRedactUrlKeepsNumericQueryKeysWhileRedactingSensitiveOnes(): void
     {
         self::assertSame(
-            '/orders?123=first&password=%5Bredacted%5D&7[token]=%5Bredacted%5D',
+            '/orders?123=first&password=%5Bredacted%5D&7%5Btoken%5D=%5Bredacted%5D',
             (new CapturePolicy())->redactUrl('/orders?123=first&password=second&7[token]=third'),
             'Numeric query keys must be checked like any other key without stopping the redaction.',
-        );
-    }
-
-    /**
-     * @param string $url Requested URL.
-     * @param string $expected URL shown by the debugger.
-     */
-    #[DataProviderExternal(CapturePolicyProvider::class, 'requestedUrls')]
-    public function testRedactUrlKeepsTheUrlAsRequested(string $url, string $expected): void
-    {
-        self::assertSame(
-            $expected,
-            (new CapturePolicy())->redactUrl($url),
-            'Only denied values may change.',
         );
     }
 
@@ -686,28 +595,6 @@ final class CapturePolicyTest extends TestCase
             'https://example.test/path?page=1#result',
             $policy->redactUrl('https://example.test/path?page=1#result'),
             'A fragment must not become part of a safe query value.',
-        );
-    }
-
-    /**
-     * @param string $separators Separators PHP accepts.
-     * @param string $url Requested URL.
-     * @param string $expected URL shown by the debugger.
-     */
-    #[DataProviderExternal(CapturePolicyProvider::class, 'separators')]
-    public function testRedactUrlSplitsTheQueryWherePhpDoes(string $separators, string $url, string $expected): void
-    {
-        MockerState::addCondition(
-            'PHPForge\\Debug\\Capture',
-            'ini_get',
-            ['arg_separator.input'],
-            $separators,
-        );
-
-        self::assertSame(
-            $expected,
-            (new CapturePolicy())->withAdditionalSensitiveKeys(['api.pin'])->redactUrl($url),
-            'Every pair must be checked and every separator kept.',
         );
     }
 

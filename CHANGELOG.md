@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.3.2 Under development
 
-- feat: fold Runtime tables, list runtime facts in its card, complete phpinfo under every SAPI, keep URLs as requested and link stored mail.
+- feat: fold Runtime tables, list runtime facts in its card, complete phpinfo under every SAPI and link stored mail.
 
 ## 0.3.1 December 26, 2026
 

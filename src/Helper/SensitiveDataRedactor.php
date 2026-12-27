@@ -10,9 +10,7 @@ use PHPForge\Debug\Exception\Message;
 use SensitiveParameter;
 
 use function array_fill_keys;
-use function array_filter;
 use function array_map;
-use function array_values;
 use function get_object_vars;
 use function is_array;
 use function is_object;
@@ -153,9 +151,17 @@ final class SensitiveDataRedactor
         array $sensitiveKeyPrefixes = [],
         array|null $sensitiveKeyPatterns = null,
     ): array {
-        $matches = self::matcher($sensitiveKeys, $sensitiveKeyPrefixes, $sensitiveKeyPatterns);
+        [$keyMap, $prefixes, $patterns] = self::rules($sensitiveKeys, $sensitiveKeyPrefixes, $sensitiveKeyPatterns);
 
-        return array_values(array_filter($keys, $matches));
+        $matching = [];
+
+        foreach ($keys as $key) {
+            if (self::matches($key, $keyMap, $prefixes, $patterns)) {
+                $matching[] = $key;
+            }
+        }
+
+        return $matching;
     }
 
     /**
